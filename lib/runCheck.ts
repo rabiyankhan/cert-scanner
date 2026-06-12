@@ -1,0 +1,177 @@
+import { randomUUID } from 'crypto'
+import { scanServerCert } from './certScanner'
+import { readCertFromGitHub } from './githubCertReader'
+import { computeFingerprint } from './fingerprint'
+import { getCurrentCert, insertCert, touchCert } from './db'
+import { nextCheckDate, certStatus, daysLeft } from './scheduleCalc'
+import { notify } from './notifier'
+import type { EndpointConfig, CertType, RawCertData } from './types'
+
+export interface CheckResult {
+  endpoint_id: string
+  cert_type: CertType
+  changed: boolean
+  subject_cn: string
+  valid_to: string
+  days_left: number
+  status: string
+  error?: string
+}
+
+/**
+ * Runs a full check cycle for one endpoint:
+ *   1. Fetch the live cert (TLS for server, GitHub for client)
+ *   2. Compute fingerprint
+ *   3. Compare against stored fingerprint
+ *   4. If changed → insert new row, notify, mark old as historical
+ *   5. If unchanged → update last_scanned + next_check_at only
+ *   6. Recalculate adaptive schedule in both cases
+ */
+export async function runCheck(
+  endpoint: EndpointConfig,
+  certType: CertType
+): Promise<CheckResult> {
+  let rawCert: RawCertData
+
+  console.log(
+    `[runCheck] Starting ${certType} scan for endpoint=${endpoint.id} label=${endpoint.label}`
+  )
+
+  try {
+    let clientAuth: { cert: string; key: string } | null = null
+    let clientCertData: RawCertData | null = null
+
+    if (endpoint.clientCertGithubPath) {
+      console.log(
+        `[runCheck] Loading client cert from GitHub for endpoint=${endpoint.id} path=${endpoint.clientCertGithubPath}`
+      )
+      const githubCert = await readCertFromGitHub(endpoint.clientCertGithubPath)
+      clientCertData = githubCert
+      clientAuth = { cert: githubCert.certPem, key: githubCert.keyPem }
+    }
+
+    if (certType === 'server') {
+      const result = await scanServerCert(endpoint.serverUrl, clientAuth ?? undefined)
+      rawCert = result.cert
+      rawCert.raw = result.raw
+    } else {
+      if (!endpoint.clientCertGithubPath) {
+        const errorMessage = 'No clientCertGithubPath configured for this endpoint'
+        console.error(`[runCheck] ${endpoint.id} client cert scan failed: ${errorMessage}`)
+        return {
+          endpoint_id: endpoint.id,
+          cert_type: certType,
+          changed: false,
+          subject_cn: '',
+          valid_to: '',
+          days_left: 0,
+          status: 'unknown',
+          error: errorMessage,
+        }
+      }
+      rawCert = clientCertData ?? await readCertFromGitHub(endpoint.clientCertGithubPath)
+    }
+  } catch (err) {
+    console.error(`[runCheck] ${endpoint.id} (${certType}) scan failed:`, err)
+    return {
+      endpoint_id: endpoint.id,
+      cert_type: certType,
+      changed: false,
+      subject_cn: '',
+      valid_to: '',
+      days_left: 0,
+      status: 'error',
+      error: (err as Error).message,
+    }
+  }
+
+  const newFingerprint = computeFingerprint(rawCert.raw!)
+  const nextCheck      = nextCheckDate(rawCert.valid_to).toISOString()
+  const stored         = await getCurrentCert(endpoint.id, certType)
+  const changed        = !stored || stored.fingerprint !== newFingerprint
+  const dl             = daysLeft(rawCert.valid_to)
+  const status         = certStatus(rawCert.valid_to)
+
+  if (changed) {
+    await insertCert({
+      id:            randomUUID(),
+      endpoint_id:   endpoint.id,
+      cert_type:     certType,
+      subject_cn:    rawCert.subject_cn,
+      subject_o:     rawCert.subject_o,
+      issuer_cn:     rawCert.issuer_cn,
+      issuer_o:      rawCert.issuer_o,
+      serial_number: rawCert.serial_number,
+      fingerprint:   newFingerprint,
+      valid_from:    rawCert.valid_from,
+      valid_to:      rawCert.valid_to,
+      san:           rawCert.san,
+      next_check_at: nextCheck,
+      is_current:    true,
+    })
+
+    console.log(
+      `[runCheck] ${endpoint.id} (${certType}) cert updated changed=${changed} valid_to=${rawCert.valid_to}`
+    )
+
+    // Notify on renewal (not on first-ever scan when stored === null)
+    if (stored) {
+      await notify({
+        event:       'cert.renewed',
+        endpoint_id: endpoint.id,
+        label:       endpoint.label,
+        cert_type:   certType,
+        subject_cn:  rawCert.subject_cn,
+        valid_to:    rawCert.valid_to,
+        days_left:   dl,
+        detected_at: new Date().toISOString(),
+      })
+    }
+  } else {
+    // No change — just update timestamps
+    await touchCert(endpoint.id, certType, nextCheck)
+    console.log(
+      `[runCheck] ${endpoint.id} (${certType}) no change updated next_check_at=${nextCheck}`
+    )
+  }
+
+  // Notify if cert is in critical window regardless of change
+  if (status === 'critical' || status === 'expired') {
+    await notify({
+      event:       'cert.expiry_critical',
+      endpoint_id: endpoint.id,
+      label:       endpoint.label,
+      cert_type:   certType,
+      subject_cn:  rawCert.subject_cn,
+      valid_to:    rawCert.valid_to,
+      days_left:   dl,
+      detected_at: new Date().toISOString(),
+    })
+  }
+
+  console.log(
+    `[runCheck] Completed ${endpoint.id} (${certType}) status=${status} days_left=${dl} changed=${changed}`
+  )
+
+  return {
+    endpoint_id: endpoint.id,
+    cert_type:   certType,
+    changed,
+    subject_cn:  rawCert.subject_cn,
+    valid_to:    rawCert.valid_to,
+    days_left:   dl,
+    status,
+  }
+}
+
+/** Runs checks for all cert types on one endpoint */
+export async function runAllChecksForEndpoint(
+  endpoint: EndpointConfig
+): Promise<CheckResult[]> {
+  const results: CheckResult[] = []
+  results.push(await runCheck(endpoint, 'server'))
+  if (endpoint.clientCertGithubPath) {
+    results.push(await runCheck(endpoint, 'client'))
+  }
+  return results
+}

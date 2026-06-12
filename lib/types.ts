@@ -1,0 +1,60 @@
+export interface EndpointConfig {
+  id: string
+  label: string
+  serverUrl: string
+  clientCertGithubPath?: string
+}
+
+export type CertType = 'server' | 'client'
+
+export type CertStatus = 'valid' | 'warning' | 'critical' | 'expired'
+
+export interface CertRecord {
+  id: string
+  endpoint_id: string
+  cert_type: CertType
+  subject_cn: string
+  subject_o: string | null
+  issuer_cn: string
+  issuer_o: string | null
+  serial_number: string
+  fingerprint: string
+  valid_from: string
+  valid_to: string
+  san: string[]
+  last_scanned: string
+  next_check_at: string
+  is_current: boolean
+  detected_at: string
+}
+
+export interface CertRecordWithMeta extends CertRecord {
+  label: string
+  days_left: number
+  status: CertStatus
+}
+
+export interface RawCertData {
+  subject_cn: string
+  subject_o: string | null
+  issuer_cn: string
+  issuer_o: string | null
+  serial_number: string
+  valid_from: string
+  valid_to: string
+  san: string[]
+  raw?: Buffer
+}
+
+export type NotificationEvent = 'cert.renewed' | 'cert.expiry_critical'
+
+export interface NotificationPayload {
+  event: NotificationEvent
+  endpoint_id: string
+  label: string
+  cert_type: CertType
+  subject_cn: string
+  valid_to: string
+  days_left: number
+  detected_at: string
+}

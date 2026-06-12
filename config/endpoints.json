@@ -1,0 +1,20 @@
+[
+  {
+    "id": "example-prod",
+    "label": "Example Production API",
+    "serverUrl": "https://example.com",
+    "clientCertGithubPath": "certs/example/client.crt"
+  },
+  {
+    "id": "example-sandbox",
+    "label": "Example Sandbox API",
+    "serverUrl": "https://sandbox.example.com",
+    "clientCertGithubPath": "certs/example/sandbox-client.crt"
+  },
+  {
+    "id": "tarabut-egress",
+    "label": "Egress link for tarabut",
+    "serverUrl": "https://mediator-sdb.tarabutgatewayapp.io",
+    "clientCertGithubPath": "certs/example/sandbox-client.crt"
+  }
+]
