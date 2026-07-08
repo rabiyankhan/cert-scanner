@@ -17,6 +17,14 @@ pnpm dev
 # or
 bun dev
 ```
+# IMPORTANT NOTE:
+# If you have a local instance of postgresql running, either use that in env.local # # or stop the local service to use the existing configured connection string
+check the processes running on port 5432 with the following command:
+lsof -nP -iTCP:5432 -sTCP:LISTEN
+
+brew services list
+
+brew services stop <postgresql>
 
 3. Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
