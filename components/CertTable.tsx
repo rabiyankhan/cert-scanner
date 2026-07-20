@@ -179,7 +179,7 @@ export default function CertTable({ certs, onSelectCert, selectedId, isScanning 
                   <td className="mono" style={{ padding: '10px 14px', borderRight: '1px solid var(--border)', color: 'var(--text-secondary)' }}>
                     {cert.issuer_cn || '—'}
                   </td>
-                  <td className="mono" style={{ padding: '10px 14px', borderRight: '1px solid var(--border)', color: 'var(--text-muted)', fontSize: '11px' }}>
+                  <td className="mono" style={{ padding: '10px 14px', borderRight: '1px solid var(--border)', color: 'var(--text-secondary)', fontSize: '11px' }}>
                     {fmtDate(cert.valid_from)}
                   </td>
                   <td className="mono" style={{ padding: '10px 14px', fontSize: '11px',

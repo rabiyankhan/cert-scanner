@@ -29,8 +29,9 @@ function Field({ label, value, mono = false }: { label: string; value: string | 
       <span style={{
         fontFamily: mono ? 'var(--font-mono)' : 'var(--font-sans)',
         fontSize: mono ? '11px' : '13px',
-        color: value ? 'var(--text-primary)' : 'var(--text-muted)',
+        color: value ? (mono ? 'var(--accent)' : 'var(--text-primary)') : 'var(--text-muted)',
         wordBreak: 'break-all',
+        letterSpacing: mono ? '0.02em' : '0',
       }}>
         {value || '—'}
       </span>
@@ -256,10 +257,10 @@ export default function CertDetail({ cert, onClose }: Props) {
                           <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--valid)', fontWeight: 600 }}>ACTIVE</span>
                         )}
                       </div>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-muted)' }}>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--accent)' }}>
                         Expires {fmtDate(h.valid_to)}
                       </span>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>
+                     <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-secondary)' }}>
                         Detected {fmtDate(h.detected_at)}
                       </span>
                     </div>

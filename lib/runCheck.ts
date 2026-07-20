@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto'
 import { scanServerCert } from './certScanner'
-import { readCertFromGitHub } from './githubCertReader'
+import { readCertFromGitHub, readCertOnlyFromGitHub } from './githubCertReader'
 import { computeFingerprint } from './fingerprint'
 import { getCurrentCert, insertCert, touchCert } from './db'
 import { nextCheckDate, certStatus, daysLeft } from './scheduleCalc'
@@ -43,20 +43,50 @@ export async function runCheck(
 
     if (endpoint.clientCertGithubPath) {
       console.log(
-        `[runCheck] Loading client cert from GitHub for endpoint=${endpoint.id} path=${endpoint.clientCertGithubPath}`
+        `[runCheck] Loading client cert from GitHub for endpoint=${endpoint.id} path=${endpoint.clientCertGithubPath}${endpoint.clientKeyGithubPath ? ` key=${endpoint.clientKeyGithubPath}` : ''}`
       )
-      const githubCert = await readCertFromGitHub(endpoint.clientCertGithubPath)
+      const githubCert = await readCertFromGitHub(endpoint.clientCertGithubPath, endpoint.clientKeyGithubPath)
       clientCertData = githubCert
       clientAuth = { cert: githubCert.certPem, key: githubCert.keyPem }
     }
 
     if (certType === 'server') {
-      const result = await scanServerCert(endpoint.serverUrl, clientAuth ?? undefined)
-      rawCert = result.cert
-      rawCert.raw = result.raw
+      if (endpoint.serverUrl) {
+        // Scan server cert via TLS
+        const result = await scanServerCert(endpoint.serverUrl, clientAuth ?? undefined)
+        rawCert = result.cert
+        rawCert.raw = result.raw
+      } else if (endpoint.certMonitorGithubPath) {
+        // Monitor server cert from GitHub (cert-only, no TLS)
+        console.log(
+          `[runCheck] Loading server cert from GitHub for monitoring (cert only) for endpoint=${endpoint.id} path=${endpoint.certMonitorGithubPath}`
+        )
+        rawCert = await readCertOnlyFromGitHub(endpoint.certMonitorGithubPath)
+      } else {
+        const errorMessage = 'No serverUrl or certMonitorGithubPath configured for server cert check'
+        console.error(`[runCheck] ${endpoint.id} server cert scan failed: ${errorMessage}`)
+        return {
+          endpoint_id: endpoint.id,
+          cert_type: certType,
+          changed: false,
+          subject_cn: '',
+          valid_to: '',
+          days_left: 0,
+          status: 'unknown',
+          error: errorMessage,
+        }
+      }
     } else {
-      if (!endpoint.clientCertGithubPath) {
-        const errorMessage = 'No clientCertGithubPath configured for this endpoint'
+      // Client cert check — can use either certMonitorGithubPath (cert only) or clientCertGithubPath (cert + key)
+      if (endpoint.certMonitorGithubPath) {
+        console.log(
+          `[runCheck] Loading client cert from GitHub for monitoring (cert only) for endpoint=${endpoint.id} path=${endpoint.certMonitorGithubPath}`
+        )
+        rawCert = await readCertOnlyFromGitHub(endpoint.certMonitorGithubPath)
+      } else if (endpoint.clientCertGithubPath) {
+        rawCert = clientCertData ?? await readCertFromGitHub(endpoint.clientCertGithubPath)
+      } else {
+        const errorMessage = 'No certMonitorGithubPath or clientCertGithubPath configured for this endpoint'
         console.error(`[runCheck] ${endpoint.id} client cert scan failed: ${errorMessage}`)
         return {
           endpoint_id: endpoint.id,
@@ -69,7 +99,6 @@ export async function runCheck(
           error: errorMessage,
         }
       }
-      rawCert = clientCertData ?? await readCertFromGitHub(endpoint.clientCertGithubPath)
     }
   } catch (err) {
     console.error(`[runCheck] ${endpoint.id} (${certType}) scan failed:`, err)
@@ -93,6 +122,14 @@ export async function runCheck(
   const status         = certStatus(rawCert.valid_to)
 
   if (changed) {
+    console.log(`[runCheck] About to insert cert for ${endpoint.id} (${certType}):`, {
+      subject_cn: rawCert.subject_cn,
+      subject_o: rawCert.subject_o,
+      issuer_cn: rawCert.issuer_cn,
+      issuer_o: rawCert.issuer_o,
+      serial_number: rawCert.serial_number,
+    })
+
     await insertCert({
       id:            randomUUID(),
       endpoint_id:   endpoint.id,
@@ -164,14 +201,42 @@ export async function runCheck(
   }
 }
 
+/** Extracts cert type from filename using convention: "server" or "client" in the name */
+function getCertTypeFromFilename(filePath: string): CertType {
+  const filename = filePath.split('/').pop() || ''
+  if (filename.includes('server')) return 'server'
+  if (filename.includes('client')) return 'client'
+  return 'client' // default fallback
+}
+
 /** Runs checks for all cert types on one endpoint */
 export async function runAllChecksForEndpoint(
   endpoint: EndpointConfig
 ): Promise<CheckResult[]> {
   const results: CheckResult[] = []
-  results.push(await runCheck(endpoint, 'server'))
-  if (endpoint.clientCertGithubPath) {
-    results.push(await runCheck(endpoint, 'client'))
+
+  // Server cert check: if serverUrl is configured
+  if (endpoint.serverUrl) {
+    results.push(await runCheck(endpoint, 'server'))
   }
+
+  // Certificate monitoring from GitHub: auto-detect type from filename or use explicit monitoredCertType
+  if (endpoint.clientCertGithubPath || endpoint.certMonitorGithubPath) {
+    let certType: CertType = 'client' // default
+
+    // Use explicit monitoredCertType if provided
+    if (endpoint.monitoredCertType) {
+      certType = endpoint.monitoredCertType
+    } else if (endpoint.certMonitorGithubPath) {
+      // Auto-detect from filename
+      certType = getCertTypeFromFilename(endpoint.certMonitorGithubPath)
+    } else if (endpoint.clientCertGithubPath) {
+      // Auto-detect from clientCertGithubPath if certMonitorGithubPath not set
+      certType = getCertTypeFromFilename(endpoint.clientCertGithubPath)
+    }
+
+    results.push(await runCheck(endpoint, certType))
+  }
+
   return results
 }

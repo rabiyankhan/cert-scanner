@@ -1,8 +1,11 @@
 export interface EndpointConfig {
   id: string
   label: string
-  serverUrl: string
+  serverUrl?: string
   clientCertGithubPath?: string
+  clientKeyGithubPath?: string
+  certMonitorGithubPath?: string
+  monitoredCertType?: CertType  // Specify 'server' or 'client' for certMonitorGithubPath (defaults to 'client')
 }
 
 export type CertType = 'server' | 'client'

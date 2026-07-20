@@ -46,3 +46,25 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+
+## ===================================
+Notes for running on Ozone network [remember to run on the same network as the dev-env image]
+
+check using:
+docker network ls
+docker network inspect <network-name>
+
+ docker run -d \
+  --name cert-scanner-db \
+  --network  new-dev-env_default \
+  -e POSTGRES_USER=certscanner \
+  -e POSTGRES_PASSWORD=secret \
+  -e POSTGRES_DB=certscanner \
+  -p 5432:5432 \
+  -v certscanner-data:/var/lib/postgresql/data \
+  postgres:16
+
+## ===================================
+
+the PAT Token should have repo access and authorize SSO

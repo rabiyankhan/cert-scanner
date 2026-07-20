@@ -12,10 +12,10 @@
   --border-bright:  #2d3748;
 
   --text-primary:   #e2e8f0;
-  --text-secondary: #8899aa;
-  --text-muted:     #4a5568;
-  --text-mono:      #a8d8b0;
-
+    --text-secondary: #cbd5e1;
+  --text-muted:     #7d8a9a;
+  --text-mono:      #b8e6cc;
+  
   --valid:          #22c55e;
   --valid-bg:       rgba(34,197,94,0.08);
   --valid-border:   rgba(34,197,94,0.2);
