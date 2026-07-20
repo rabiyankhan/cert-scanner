@@ -1,6 +1,6 @@
 [
   {
-    "repo": "https://github.com/example/repo-a.git",
+    "repo": "rabiyankhan/cert-scanner",
     "branch": "main",
     "sandbox": {
       "label": "Sandbox Client",
@@ -36,8 +36,8 @@
     ]
   },
   {
-    "repo": "https://github.com/example/repo-b.git",
-    "branch": "develop",
+    "repo": "rabiyankhan/cert-scanner",
+    "branch": "main",
     "sandbox": {
       "label": "Sandbox Server",
       "certMonitorGithubPath": "test-certs/sandbox/transport.pem"

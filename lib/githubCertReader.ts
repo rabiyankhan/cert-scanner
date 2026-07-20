@@ -1,5 +1,5 @@
 import * as forge from 'node-forge'
-import type { RawCertData } from './types'
+import type { RawCertData, EndpointConfig } from './types'
 
 interface GitHubContentsResponse {
   content: string       // base64-encoded file content
@@ -18,13 +18,13 @@ export interface ClientCertData extends RawCertData {
  * @param filePath - Path within the repo
  * @returns Base64-decoded file content
  */
-async function fetchFileFromGitHub(filePath: string): Promise<string> {
+async function fetchFileFromGitHub(filePath: string, endpoint?: EndpointConfig): Promise<string> {
   const token  = process.env.GITHUB_TOKEN
-  const repo   = process.env.GITHUB_REPO
-  const branch = process.env.GITHUB_BRANCH ?? 'main'
+  const repo   = endpoint?.repo || process.env.GITHUB_REPO
+  const branch = endpoint?.branch || process.env.GITHUB_BRANCH || 'main'
 
   if (!token || !repo) {
-    throw new Error('GITHUB_TOKEN and GITHUB_REPO must be set')
+    throw new Error('GITHUB_TOKEN and a repository target must be set')
   }
 
   const url = `https://api.github.com/repos/${repo}/contents/${filePath}?ref=${branch}`
@@ -65,10 +65,11 @@ async function fetchFileFromGitHub(filePath: string): Promise<string> {
  */
 export async function readCertFromGitHub(
   certPath: string,
-  keyPath?: string
+  keyPath?: string,
+  endpoint?: EndpointConfig
 ): Promise<ClientCertData> {
-  const repo   = process.env.GITHUB_REPO
-  const branch = process.env.GITHUB_BRANCH ?? 'main'
+  const repo   = endpoint?.repo || process.env.GITHUB_REPO
+  const branch = endpoint?.branch || process.env.GITHUB_BRANCH || 'main'
 
   console.log(
     `[githubCertReader] Fetching client cert from GitHub repo=${repo} ref=${branch} cert=${certPath}${keyPath ? ` key=${keyPath}` : ''}`
@@ -78,12 +79,12 @@ export async function readCertFromGitHub(
 
   if (keyPath) {
     // Separate cert and key files
-    const certContent = await fetchFileFromGitHub(certPath)
-    const keyContent = await fetchFileFromGitHub(keyPath)
+    const certContent = await fetchFileFromGitHub(certPath, endpoint)
+    const keyContent = await fetchFileFromGitHub(keyPath, endpoint)
     pem = certContent + '\n' + keyContent
   } else {
     // Combined cert+key file
-    pem = await fetchFileFromGitHub(certPath)
+    pem = await fetchFileFromGitHub(certPath, endpoint)
   }
 
   console.log(`[githubCertReader] Successfully fetched client cert from GitHub`)
@@ -98,13 +99,13 @@ export async function readCertFromGitHub(
  *
  * @param filePath  - Path within the repo, e.g. "certs/bank-a/server.crt"
  */
-export async function readCertOnlyFromGitHub(filePath: string): Promise<RawCertData> {
-  const repo   = process.env.GITHUB_REPO
-  const branch = process.env.GITHUB_BRANCH ?? 'main'
+export async function readCertOnlyFromGitHub(filePath: string, endpoint?: EndpointConfig): Promise<RawCertData> {
+  const repo   = endpoint?.repo || process.env.GITHUB_REPO
+  const branch = endpoint?.branch || process.env.GITHUB_BRANCH || 'main'
 
   console.log(`[githubCertReader] Fetching cert (monitor mode) ${filePath} from GitHub repo=${repo} ref=${branch}`)
 
-  const pem = await fetchFileFromGitHub(filePath)
+  const pem = await fetchFileFromGitHub(filePath, endpoint)
   console.log(`[githubCertReader] Successfully fetched cert ${filePath} from GitHub`)
   return parsePemCertOnly(pem)
 }

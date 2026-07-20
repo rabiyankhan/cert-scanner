@@ -45,7 +45,7 @@ export async function runCheck(
       console.log(
         `[runCheck] Loading client cert from GitHub for endpoint=${endpoint.id} path=${endpoint.clientCertGithubPath}${endpoint.clientKeyGithubPath ? ` key=${endpoint.clientKeyGithubPath}` : ''}`
       )
-      const githubCert = await readCertFromGitHub(endpoint.clientCertGithubPath, endpoint.clientKeyGithubPath)
+      const githubCert = await readCertFromGitHub(endpoint.clientCertGithubPath, endpoint.clientKeyGithubPath, endpoint)
       clientCertData = githubCert
       clientAuth = { cert: githubCert.certPem, key: githubCert.keyPem }
     }
@@ -61,7 +61,7 @@ export async function runCheck(
         console.log(
           `[runCheck] Loading server cert from GitHub for monitoring (cert only) for endpoint=${endpoint.id} path=${endpoint.certMonitorGithubPath}`
         )
-        rawCert = await readCertOnlyFromGitHub(endpoint.certMonitorGithubPath)
+        rawCert = await readCertOnlyFromGitHub(endpoint.certMonitorGithubPath, endpoint)
       } else {
         const errorMessage = 'No serverUrl or certMonitorGithubPath configured for server cert check'
         console.error(`[runCheck] ${endpoint.id} server cert scan failed: ${errorMessage}`)
@@ -82,9 +82,9 @@ export async function runCheck(
         console.log(
           `[runCheck] Loading client cert from GitHub for monitoring (cert only) for endpoint=${endpoint.id} path=${endpoint.certMonitorGithubPath}`
         )
-        rawCert = await readCertOnlyFromGitHub(endpoint.certMonitorGithubPath)
+        rawCert = await readCertOnlyFromGitHub(endpoint.certMonitorGithubPath, endpoint)
       } else if (endpoint.clientCertGithubPath) {
-        rawCert = clientCertData ?? await readCertFromGitHub(endpoint.clientCertGithubPath)
+        rawCert = clientCertData ?? await readCertFromGitHub(endpoint.clientCertGithubPath, undefined, endpoint)
       } else {
         const errorMessage = 'No certMonitorGithubPath or clientCertGithubPath configured for this endpoint'
         console.error(`[runCheck] ${endpoint.id} client cert scan failed: ${errorMessage}`)
