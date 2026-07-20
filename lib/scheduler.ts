@@ -1,11 +1,11 @@
 import cron from 'node-cron'
 import { getDueEndpoints, advanceCheckToNow } from './db'
 import { runCheck } from './runCheck'
-import endpoints from '../config/endpoints.json'
+import { endpoints } from './endpoints'
 import type { EndpointConfig, CertType } from './types'
 
 const endpointMap = new Map<string, EndpointConfig>(
-  (endpoints as EndpointConfig[]).map((e) => [e.id, e])
+  endpoints.map((e) => [e.id, e])
 )
 
 let schedulerStarted = false
@@ -63,7 +63,7 @@ export function startScheduler(): void {
   cron.schedule('0 6 * * *', async () => {
     console.log('[ct-watcher] Running daily CT log check')
     await Promise.allSettled(
-      (endpoints as EndpointConfig[])
+      endpoints
         .filter((e) => e.serverUrl)
         .map((e) => checkCtLogs(e))
     )
@@ -79,6 +79,8 @@ export function startScheduler(): void {
  */
 async function checkCtLogs(endpoint: EndpointConfig): Promise<void> {
   try {
+    if (!endpoint.serverUrl) return
+
     const hostname  = new URL(endpoint.serverUrl).hostname
     const url       = `https://crt.sh/?q=${encodeURIComponent(hostname)}&output=json`
     const response  = await fetch(url, { signal: AbortSignal.timeout(15_000) })

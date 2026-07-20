@@ -1,11 +1,31 @@
 export interface EndpointConfig {
   id: string
   label: string
+  repo?: string
+  branch?: string
+  environment?: 'sandbox' | 'staging' | 'prod'
   serverUrl?: string
   clientCertGithubPath?: string
   clientKeyGithubPath?: string
   certMonitorGithubPath?: string
   monitoredCertType?: CertType  // Specify 'server' or 'client' for certMonitorGithubPath (defaults to 'client')
+}
+
+export interface EndpointGroupConfig {
+  repo: string
+  branch?: string
+  sandbox?: {
+    label: string
+    certMonitorGithubPath: string
+  }
+  staging?: Array<{
+    label: string
+    certMonitorGithubPath: string
+  }>
+  prod?: Array<{
+    label: string
+    certMonitorGithubPath: string
+  }>
 }
 
 export type CertType = 'server' | 'client'

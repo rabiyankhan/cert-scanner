@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { runAllChecksForEndpoint, type CheckResult } from '@/lib/runCheck'
-import endpoints from '@/config/endpoints.json'
-import type { EndpointConfig } from '@/lib/types'
+import { endpoints } from '@/lib/endpoints'
 
 type ScanError = { error: string; changed: false; endpoint_id?: string }
 type ScanItem  = CheckResult | ScanError
@@ -16,7 +15,7 @@ export async function POST(req: Request) {
     // no body — scan all
   }
 
-  const allEndpoints = endpoints as EndpointConfig[]
+  const allEndpoints = endpoints
   const targets = endpointId
     ? allEndpoints.filter((e) => e.id === endpointId)
     : allEndpoints

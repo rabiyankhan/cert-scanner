@@ -1,15 +1,74 @@
 [
   {
-    "id": "example-prod",
-    "label": "Example Production API",
-    "serverUrl": "https://example.com"
- 
+    "repo": "https://github.com/example/repo-a.git",
+    "branch": "main",
+    "sandbox": {
+      "label": "Sandbox Client",
+      "certMonitorGithubPath": "test-certs/sandbox/transport.pem"
+    },
+    "staging": [
+      {
+        "label": "Staging Client 1",
+        "certMonitorGithubPath": "test-certs/staging/ingress.pem"
+      },
+      {
+        "label": "Staging Client 2",
+        "certMonitorGithubPath": "test-certs/staging/egress.pem"
+      },
+      {
+        "label": "Staging Client 3",
+        "certMonitorGithubPath": "test-certs/staging/transport.pem"
+      }
+    ],
+    "prod": [
+      {
+        "label": "Prod Client 1",
+        "certMonitorGithubPath": "test-certs/prod/ingress.pem"
+      },
+      {
+        "label": "Prod Client 2",
+        "certMonitorGithubPath": "test-certs/prod/egress.pem"
+      },
+      {
+        "label": "Prod Client 3",
+        "certMonitorGithubPath": "test-certs/prod/transport.pem"
+      }
+    ]
   },
-
   {
-    "id": "tarabut-egress",
-    "label": "Egress link for tarabut",
-    "serverUrl": "https://mediator-sdb.tarabutgatewayapp.io"
-   
+    "repo": "https://github.com/example/repo-b.git",
+    "branch": "develop",
+    "sandbox": {
+      "label": "Sandbox Server",
+      "certMonitorGithubPath": "test-certs/sandbox/transport.pem"
+    },
+    "staging": [
+      {
+        "label": "Staging Server 1",
+        "certMonitorGithubPath": "test-certs/staging/ingress.pem"
+      },
+      {
+        "label": "Staging Server 2",
+        "certMonitorGithubPath": "test-certs/staging/egress.pem"
+      },
+      {
+        "label": "Staging Server 3",
+        "certMonitorGithubPath": "test-certs/staging/transport.pem"
+      }
+    ],
+    "prod": [
+      {
+        "label": "Prod Server 1",
+        "certMonitorGithubPath": "test-certs/prod/ingress.pem"
+      },
+      {
+        "label": "Prod Server 2",
+        "certMonitorGithubPath": "test-certs/prod/egress.pem"
+      },
+      {
+        "label": "Prod Server 3",
+        "certMonitorGithubPath": "test-certs/prod/transport.pem"
+      }
+    ]
   }
 ]

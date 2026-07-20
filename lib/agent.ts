@@ -2,8 +2,7 @@ import Anthropic from '@anthropic-ai/sdk'
 import { listCurrentCerts, getCertHistory } from './db'
 import { runAllChecksForEndpoint } from './runCheck'
 import { certStatus, daysLeft } from './scheduleCalc'
-import endpoints from '../config/endpoints.json'
-import type { EndpointConfig } from './types'
+import { endpoints } from './endpoints'
 
 const client = new Anthropic()
 
@@ -83,13 +82,13 @@ async function executeTool(name: string, input: Record<string, string>): Promise
       })), null, 2)
     }
     case 'scan_endpoint': {
-      const endpoint = (endpoints as EndpointConfig[]).find((e) => e.id === input.endpoint_id)
+      const endpoint = endpoints.find((e) => e.id === input.endpoint_id)
       if (!endpoint) return `Unknown endpoint_id: ${input.endpoint_id}`
       const results = await runAllChecksForEndpoint(endpoint)
       return JSON.stringify(results, null, 2)
     }
     case 'list_endpoints': {
-      return JSON.stringify((endpoints as EndpointConfig[]).map((e) => ({
+      return JSON.stringify(endpoints.map((e) => ({
         id: e.id, label: e.label, url: e.serverUrl, has_client_cert: !!e.clientCertGithubPath,
       })), null, 2)
     }

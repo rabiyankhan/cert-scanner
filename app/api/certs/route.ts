@@ -2,12 +2,10 @@ import { NextResponse } from 'next/server'
 import { listCurrentCerts } from '@/lib/db'
 import { certStatus, daysLeft } from '@/lib/scheduleCalc'
 import { formatFingerprint } from '@/lib/fingerprint'
-import endpoints from '@/config/endpoints.json'
-import type { EndpointConfig, CertRecordWithMeta } from '@/lib/types'
+import { endpoints } from '@/lib/endpoints'
+import type { CertRecordWithMeta } from '@/lib/types'
 
-const endpointMap = new Map(
-  (endpoints as EndpointConfig[]).map((e) => [e.id, e.label])
-)
+const endpointMap = new Map(endpoints.map((e) => [e.id, e.label]))
 
 export async function GET() {
   try {
