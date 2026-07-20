@@ -5,20 +5,25 @@ import { formatFingerprint } from '@/lib/fingerprint'
 import { endpoints } from '@/lib/endpoints'
 import type { CertRecordWithMeta } from '@/lib/types'
 
-const endpointMap = new Map(endpoints.map((e) => [e.id, e.label]))
+const endpointMap = new Map(endpoints.map((e) => [e.id, e]))
 
 export async function GET() {
   try {
     const records = await listCurrentCerts()
 
-    const enriched: CertRecordWithMeta[] = records.map((r) => ({
-      ...r,
-      label:       endpointMap.get(r.endpoint_id) ?? r.endpoint_id,
-      days_left:   daysLeft(r.valid_to),
-      status:      certStatus(r.valid_to),
-      fingerprint: formatFingerprint(r.fingerprint),
-      san:         typeof r.san === 'string' ? JSON.parse(r.san) : r.san,
-    }))
+    const enriched: CertRecordWithMeta[] = records.map((r) => {
+      const endpoint = endpointMap.get(r.endpoint_id)
+      return {
+        ...r,
+        label:       endpoint?.label ?? r.endpoint_id,
+        repo:        endpoint?.repo ?? 'Unassigned repo',
+        environment: endpoint?.environment ?? 'unknown',
+        days_left:   daysLeft(r.valid_to),
+        status:      certStatus(r.valid_to),
+        fingerprint: formatFingerprint(r.fingerprint),
+        san:         typeof r.san === 'string' ? JSON.parse(r.san) : r.san,
+      }
+    })
 
     // Sort: critical/expired first, then warning, then valid
     const order = { expired: 0, critical: 1, warning: 2, valid: 3 }

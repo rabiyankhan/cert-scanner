@@ -35,7 +35,7 @@ async function fetchFileFromGitHub(filePath: string, endpoint?: EndpointConfig):
       Accept:        'application/vnd.github.v3+json',
       'User-Agent':  'cert-scanner/1.0',
     },
-    next: { revalidate: 3600 },
+    cache: 'no-store',
   })
 
   if (!response.ok) {
@@ -143,8 +143,18 @@ const buildCompositeCN = (subject: Record<string, unknown>, attrs: forge.pki.Cer
 
 // ─── Parsing Functions ─────────────────────────────────────────────────────────
 
+function normalizePemInput(pem: string): string {
+  const normalized = pem.replace(/\r/g, '').trim()
+  const match = normalized.match(/-----BEGIN [A-Z0-9 ]+-----[\s\S]*?-----END [A-Z0-9 ]+-----/)
+  const cleaned = match ? match[0].trim() : normalized
+  console.log('[githubCertReader] normalized PEM:', cleaned)
+  return cleaned
+}
+
 function parsePemClientCert(pem: string): ClientCertData {
-  const entries = forge.pem.decode(pem)
+  const normalizedPem = normalizePemInput(pem)
+
+  const entries = forge.pem.decode(normalizedPem)
   const certEntries = entries.filter((entry) => entry.type === 'CERTIFICATE')
   const keyEntries = entries.filter((entry) => entry.type.endsWith('PRIVATE KEY'))
 
@@ -199,7 +209,9 @@ function parsePemClientCert(pem: string): ClientCertData {
 }
 
 function parsePemCertOnly(pem: string): RawCertData {
-  const entries = forge.pem.decode(pem)
+  const normalizedPem = normalizePemInput(pem)
+
+  const entries = forge.pem.decode(normalizedPem)
   const certEntries = entries.filter((entry) => entry.type === 'CERTIFICATE')
 
   if (certEntries.length === 0) {

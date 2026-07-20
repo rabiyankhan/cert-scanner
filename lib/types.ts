@@ -55,6 +55,8 @@ export interface CertRecordWithMeta extends CertRecord {
   label: string
   days_left: number
   status: CertStatus
+  repo?: string
+  environment?: 'sandbox' | 'staging' | 'prod' | 'unknown'
 }
 
 export interface RawCertData {
