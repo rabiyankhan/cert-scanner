@@ -5,11 +5,14 @@ import type { CertStatus } from './types'
  * Certs with more time get checked less frequently; urgency increases
  * as expiry approaches.
  *
- *  > 90 days  → monthly  (check in 30 days)
- *  30–90 days → weekly   (check in 7 days)
- *  14–30 days → daily    (check in 1 day)
- *  < 14 days  → 6-hourly
- *  expired    → hourly   (alert state, keep checking)
+ *  > 90 days → monthly (check in 30 days)
+ *  30–90 days → weekly  (check in 7 days)
+ *  ≤ 30 days  → daily   (check in 1 day) — including expired.
+ *
+ * Daily is the floor here because the poll job itself only ticks once a
+ * day (see lib/scheduler.ts) — a shorter computed interval couldn't
+ * actually be honored, so critical/expired certs are checked at most
+ * once daily too, same as everything else.
  */
 export function nextCheckDate(validTo: string): Date {
   const now      = Date.now()
@@ -17,14 +20,11 @@ export function nextCheckDate(validTo: string): Date {
   const daysLeft = (expiry - now) / 86_400_000
 
   const addMs = (ms: number) => new Date(now + ms)
-  const hours = (n: number)  => n * 3_600_000
   const days  = (n: number)  => n * 86_400_000
 
-  if (daysLeft > 90)  return addMs(days(30))
-  if (daysLeft > 30)  return addMs(days(7))
-  if (daysLeft > 14)  return addMs(days(1))
-  if (daysLeft > 0)   return addMs(hours(6))
-  return addMs(hours(1)) // expired — keep alerting
+  if (daysLeft > 90) return addMs(days(30))
+  if (daysLeft > 30) return addMs(days(7))
+  return addMs(days(1)) // ≤ 30 days, including expired
 }
 
 /** Maps days-to-expiry to a display status */

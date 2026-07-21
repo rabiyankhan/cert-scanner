@@ -22,30 +22,32 @@ export function normalizeEndpointGroups(groups: EndpointGroupConfig[] = []): End
 
   groups.forEach((group) => {
     const repo = group.repo?.trim() || 'repo'
-    const branch = group.branch?.trim()
 
-    const addEntry = (
-      environment: 'sandbox' | 'staging' | 'prod',
-      entry?: { label: string; certMonitorGithubPath: string },
-      index = 0
-    ) => {
-      if (!entry?.certMonitorGithubPath) return
+    const addEnvironment = (environment: 'sandbox' | 'staging' | 'prod') => {
+      const env = group[environment]
+      if (!env) return
 
-      const label = entry.label || `${environment}-${index + 1}`
-      endpoints.push({
-        id: buildEndpointId(repo, environment, label),
-        label,
-        repo,
-        branch,
-        environment,
-        certMonitorGithubPath: entry.certMonitorGithubPath,
-        monitoredCertType: 'client',
+      const branch = env.branch?.trim() || group.branch?.trim()
+
+      env.certs.forEach((entry, index) => {
+        if (!entry?.certMonitorGithubPath) return
+
+        const label = entry.label || `${environment}-${index + 1}`
+        endpoints.push({
+          id: buildEndpointId(repo, environment, label),
+          label,
+          repo,
+          branch,
+          environment,
+          certMonitorGithubPath: entry.certMonitorGithubPath,
+          monitoredCertType: 'client',
+        })
       })
     }
 
-    if (group.sandbox) addEntry('sandbox', group.sandbox)
-    ;(group.staging ?? []).forEach((entry, index) => addEntry('staging', entry, index))
-    ;(group.prod ?? []).forEach((entry, index) => addEntry('prod', entry, index))
+    addEnvironment('sandbox')
+    addEnvironment('staging')
+    addEnvironment('prod')
   })
 
   return endpoints

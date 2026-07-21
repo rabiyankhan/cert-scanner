@@ -14,15 +14,15 @@ export interface EndpointConfig {
 export interface EndpointGroupConfig {
   repo: string
   branch?: string
-  sandbox?: {
-    label: string
-    certMonitorGithubPath: string
-  }
-  staging?: Array<{
-    label: string
-    certMonitorGithubPath: string
-  }>
-  prod?: Array<{
+  sandbox?: EnvironmentConfig
+  staging?: EnvironmentConfig
+  prod?: EnvironmentConfig
+}
+
+export interface EnvironmentConfig {
+  // Overrides the group's top-level `branch` for endpoints in this environment.
+  branch?: string
+  certs: Array<{
     label: string
     certMonitorGithubPath: string
   }>

@@ -1,74 +1,94 @@
 [
   {
     "repo": "rabiyankhan/cert-scanner",
-    "branch": "main",
     "sandbox": {
-      "label": "Sandbox Client",
-      "certMonitorGithubPath": "test-certs/sandbox/transport.pem"
+      "branch": "main",
+      "certs": [
+        {
+          "label": "Sandbox Client",
+          "certMonitorGithubPath": "test-certs/sandbox/transport.pem"
+        }
+      ]
     },
-    "staging": [
-      {
-        "label": "Staging Client 1",
-        "certMonitorGithubPath": "test-certs/staging/ingress.pem"
-      },
-      {
-        "label": "Staging Client 2",
-        "certMonitorGithubPath": "test-certs/staging/egress.pem"
-      },
-      {
-        "label": "Staging Client 3",
-        "certMonitorGithubPath": "test-certs/staging/transport.pem"
-      }
-    ],
-    "prod": [
-      {
-        "label": "Prod Client 1",
-        "certMonitorGithubPath": "test-certs/prod/ingress.pem"
-      },
-      {
-        "label": "Prod Client 2",
-        "certMonitorGithubPath": "test-certs/prod/egress.pem"
-      },
-      {
-        "label": "Prod Client 3",
-        "certMonitorGithubPath": "test-certs/prod/transport.pem"
-      }
-    ]
+    "staging": {
+      "branch": "main",
+      "certs": [
+        {
+          "label": "Staging Client 1",
+          "certMonitorGithubPath": "test-certs/staging/ingress.pem"
+        },
+        {
+          "label": "Staging Client 2",
+          "certMonitorGithubPath": "test-certs/staging/egress.pem"
+        },
+        {
+          "label": "Staging Client 3",
+          "certMonitorGithubPath": "test-certs/staging/transport.pem"
+        }
+      ]
+    },
+    "prod": {
+      "branch": "main",
+      "certs": [
+        {
+          "label": "Prod Client 1",
+          "certMonitorGithubPath": "test-certs/prod/ingress.pem"
+        },
+        {
+          "label": "Prod Client 2",
+          "certMonitorGithubPath": "test-certs/prod/egress.pem"
+        },
+        {
+          "label": "Prod Client 3",
+          "certMonitorGithubPath": "test-certs/prod/transport.pem"
+        }
+      ]
+    }
   },
   {
     "repo": "rabiyankhan/cert-scannerrr",
-    "branch": "main",
     "sandbox": {
-      "label": "Sandbox Server",
-      "certMonitorGithubPath": "test-certs/sandbox/transport.pem"
+      "branch": "main",
+      "certs": [
+        {
+          "label": "Sandbox Server",
+          "certMonitorGithubPath": "test-certs/sandbox/transport.pem"
+        }
+      ]
     },
-    "staging": [
-      {
-        "label": "Staging Server 1",
-        "certMonitorGithubPath": "test-certs/staging/ingress.pem"
-      },
-      {
-        "label": "Staging Server 2",
-        "certMonitorGithubPath": "test-certs/staging/egress.pem"
-      },
-      {
-        "label": "Staging Server 3",
-        "certMonitorGithubPath": "test-certs/staging/transport.pem"
-      }
-    ],
-    "prod": [
-      {
-        "label": "Prod Server 1",
-        "certMonitorGithubPath": "test-certs/prod/ingress.pem"
-      },
-      {
-        "label": "Prod Server 2",
-        "certMonitorGithubPath": "test-certs/prod/egress.pem"
-      },
-      {
-        "label": "Prod Server 3",
-        "certMonitorGithubPath": "test-certs/prod/transport.pem"
-      }
-    ]
+    "staging": {
+      "branch": "main",
+      "certs": [
+        {
+          "label": "Staging Server 1",
+          "certMonitorGithubPath": "test-certs/staging/ingress.pem"
+        },
+        {
+          "label": "Staging Server 2",
+          "certMonitorGithubPath": "test-certs/staging/egress.pem"
+        },
+        {
+          "label": "Staging Server 3",
+          "certMonitorGithubPath": "test-certs/staging/transport.pem"
+        }
+      ]
+    },
+    "prod": {
+      "branch": "main",
+      "certs": [
+        {
+          "label": "Prod Server 1",
+          "certMonitorGithubPath": "test-certs/prod/ingress.pem"
+        },
+        {
+          "label": "Prod Server 2",
+          "certMonitorGithubPath": "test-certs/prod/egress.pem"
+        },
+        {
+          "label": "Prod Server 3",
+          "certMonitorGithubPath": "test-certs/prod/transport.pem"
+        }
+      ]
+    }
   }
 ]

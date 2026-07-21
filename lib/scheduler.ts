@@ -14,7 +14,7 @@ let schedulerStarted = false
 /**
  * Starts two cron jobs:
  *
- * 1. Poll job — runs every 15 minutes.
+ * 1. Poll job — runs every 24 hours.
  *    Queries DB for endpoints where next_check_at <= now and runs
  *    runCheck() for each. The adaptive schedule in next_check_at
  *    controls actual frequency — most checks are no-ops.
@@ -28,8 +28,8 @@ export function startScheduler(): void {
   if (schedulerStarted) return
   schedulerStarted = true
 
-  // ── Poll job: every 15 minutes ─────────────────────────────────────────────
-  cron.schedule('*/15 * * * *', async () => {
+  // ── Poll job: every 24 hours, at 03:00 ──────────────────────────────────────
+  cron.schedule('0 3 * * *', async () => {
     try {
       const due = await getDueEndpoints()
       if (due.length === 0) return
@@ -70,7 +70,7 @@ export function startScheduler(): void {
     )
   })
 
-  logger.log('[scheduler] Started — poll every 15 min, CT log check daily at 06:00')
+  logger.log('[scheduler] Started — poll every 24h, CT log check daily at 06:00')
 }
 
 /**

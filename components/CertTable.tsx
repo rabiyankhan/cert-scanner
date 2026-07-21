@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import StatusBadge from './StatusBadge'
 import type { CertRecordWithMeta } from '@/lib/types'
 
@@ -11,20 +11,30 @@ interface Props {
   isScanning:     boolean
 }
 
-type SortKey = 'status' | 'label' | 'cert_type' | 'subject_cn' | 'issuer_cn' | 'valid_from' | 'valid_to'
+type SortKey = 'status' | 'label' | 'subject_cn' | 'issuer_cn' | 'valid_from' | 'valid_to'
 type TabKey = 'all' | 'soon' | 'medium' | 'long'
 
 const statusOrder: Record<string, number> = { expired: 0, critical: 1, warning: 2, valid: 3 }
 
-const COL_HEADERS: { key: SortKey; label: string }[] = [
-  { key: 'status',     label: 'Status'     },
-  { key: 'label',      label: 'Endpoint'   },
-  { key: 'cert_type',  label: 'Type'       },
-  { key: 'subject_cn', label: 'Subject CN' },
-  { key: 'issuer_cn',  label: 'Issuer CN'  },
-  { key: 'valid_from', label: 'Issued'     },
-  { key: 'valid_to',   label: 'Expires'    },
+const MIN_COL_WIDTH = 80
+
+const COL_HEADERS: { key: SortKey; label: string; defaultWidth: number }[] = [
+  { key: 'status',     label: 'Status',     defaultWidth: 130 },
+  { key: 'label',      label: 'Label',      defaultWidth: 180 },
+  { key: 'subject_cn', label: 'Subject CN', defaultWidth: 260 },
+  { key: 'issuer_cn',  label: 'Issuer CN',  defaultWidth: 220 },
+  { key: 'valid_from', label: 'Issued',     defaultWidth: 130 },
+  { key: 'valid_to',   label: 'Expires',    defaultWidth: 130 },
 ]
+
+const DEFAULT_COL_WIDTHS = COL_HEADERS.reduce((acc, { key, defaultWidth }) => {
+  acc[key] = defaultWidth
+  return acc
+}, {} as Record<SortKey, number>)
+
+const truncate = {
+  overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block',
+} as const
 
 function fmtDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -37,6 +47,31 @@ export default function CertTable({ certs, onSelectCert, selectedId, isScanning 
   const [activeTab, setActiveTab] = useState<TabKey>('all')
   const [collapsedRepos, setCollapsedRepos] = useState<Record<string, boolean>>({})
   const [collapsedEnvs, setCollapsedEnvs] = useState<Record<string, boolean>>({})
+  const [colWidths, setColWidths] = useState<Record<SortKey, number>>(DEFAULT_COL_WIDTHS)
+
+  const resizing = useRef<{ key: SortKey; startX: number; startWidth: number } | null>(null)
+
+  useEffect(() => {
+    const handleMove = (e: MouseEvent) => {
+      const state = resizing.current
+      if (!state) return
+      const delta = e.clientX - state.startX
+      setColWidths((prev) => ({ ...prev, [state.key]: Math.max(MIN_COL_WIDTH, state.startWidth + delta) }))
+    }
+    const handleUp = () => { resizing.current = null }
+    document.addEventListener('mousemove', handleMove)
+    document.addEventListener('mouseup', handleUp)
+    return () => {
+      document.removeEventListener('mousemove', handleMove)
+      document.removeEventListener('mouseup', handleUp)
+    }
+  }, [])
+
+  const startResize = (key: SortKey) => (e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    resizing.current = { key, startX: e.clientX, startWidth: colWidths[key] }
+  }
 
   const handleSort = (key: SortKey) => {
     if (key === sortKey) setSortAsc(!sortAsc)
@@ -120,6 +155,8 @@ export default function CertTable({ certs, onSelectCert, selectedId, isScanning 
     const key = `${repo}-${environment}`
     setCollapsedEnvs((prev) => ({ ...prev, [key]: !prev[key] }))
   }
+
+  const colCount = COL_HEADERS.length
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -211,163 +248,170 @@ export default function CertTable({ certs, onSelectCert, selectedId, isScanning 
         {/* Scan overlay animation */}
         {isScanning && <div className="scan-overlay" />}
 
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ borderBottom: '1px solid var(--border)' }}>
-              {COL_HEADERS.map(({ key, label }) => (
-                <th key={key}
-                  onClick={() => handleSort(key)}
-                  style={{
-                    padding: '14px 18px', textAlign: 'left', whiteSpace: 'nowrap',
-                    fontSize: '11.5px', fontWeight: 600,
-                    letterSpacing: '0.02em', color: sortKey === key ? 'var(--accent)' : 'var(--text-muted)',
-                    cursor: 'pointer', userSelect: 'none',
-                  }}
-                >
-                  {label} {sortKey === key ? (sortAsc ? '↑' : '↓') : ''}
-                </th>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+            <colgroup>
+              {COL_HEADERS.map(({ key }) => (
+                <col key={key} style={{ width: `${colWidths[key]}px` }} />
               ))}
-            </tr>
-          </thead>
-
-          {groupedSections.length === 0 && (
-            <tbody>
-              <tr>
-                <td colSpan={7} style={{
-                  padding: '48px', textAlign: 'center',
-                  color: 'var(--text-muted)', fontSize: '13px',
-                }}>
-                  {filter ? 'No certificates match your filter' : 'No certificates found — run a scan first'}
-                </td>
-              </tr>
-            </tbody>
-          )}
-
-          {groupedSections.map((repoGroup) => {
-            const repoCollapsed = !!collapsedRepos[repoGroup.repo]
-            return (
-              <Fragment key={repoGroup.repo}>
-                <tbody>
-                  <tr style={{ background: 'var(--bg-elevated)' }}>
-                    <td colSpan={7} style={{ padding: '11px 18px', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
-                      <div
-                        onClick={() => toggleRepo(repoGroup.repo)}
-                        onKeyDown={(event) => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault()
-                            toggleRepo(repoGroup.repo)
-                          }
+            </colgroup>
+            <thead>
+              <tr style={{ borderBottom: '1px solid var(--border)' }}>
+                {COL_HEADERS.map(({ key, label }, i) => (
+                  <th key={key}
+                    onClick={() => handleSort(key)}
+                    style={{
+                      position: 'relative', padding: '14px 18px', textAlign: 'left',
+                      fontSize: '11.5px', fontWeight: 600,
+                      letterSpacing: '0.02em', color: sortKey === key ? 'var(--accent)' : 'var(--text-muted)',
+                      cursor: 'pointer', userSelect: 'none',
+                    }}
+                  >
+                    <span style={truncate}>{label} {sortKey === key ? (sortAsc ? '↑' : '↓') : ''}</span>
+                    {i < COL_HEADERS.length - 1 && (
+                      <span
+                        onMouseDown={startResize(key)}
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                          position: 'absolute', top: 0, right: 0, bottom: 0, width: '8px',
+                          cursor: 'col-resize', touchAction: 'none',
                         }}
-                        role="button"
-                        tabIndex={0}
-                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', cursor: 'pointer' }}
-                      >
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                          <span aria-hidden="true" style={{ color: 'var(--accent)', fontSize: '12px', lineHeight: 1 }}>
-                            {repoCollapsed ? '＋' : '−'}
+                      />
+                    )}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+
+            {groupedSections.length === 0 && (
+              <tbody>
+                <tr>
+                  <td colSpan={colCount} style={{
+                    padding: '48px', textAlign: 'center',
+                    color: 'var(--text-muted)', fontSize: '13px',
+                  }}>
+                    {filter ? 'No certificates match your filter' : 'No certificates found — run a scan first'}
+                  </td>
+                </tr>
+              </tbody>
+            )}
+
+            {groupedSections.map((repoGroup) => {
+              const repoCollapsed = !!collapsedRepos[repoGroup.repo]
+              return (
+                <Fragment key={repoGroup.repo}>
+                  <tbody>
+                    <tr style={{ background: 'var(--bg-elevated)' }}>
+                      <td colSpan={colCount} style={{ padding: '11px 18px', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+                        <div
+                          onClick={() => toggleRepo(repoGroup.repo)}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault()
+                              toggleRepo(repoGroup.repo)
+                            }
+                          }}
+                          role="button"
+                          tabIndex={0}
+                          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', cursor: 'pointer' }}
+                        >
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                            <span aria-hidden="true" style={{ color: 'var(--accent)', fontSize: '12px', lineHeight: 1 }}>
+                              {repoCollapsed ? '＋' : '−'}
+                            </span>
+                            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent)' }}>
+                              {repoGroup.repo}
+                            </span>
                           </span>
-                          <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent)' }}>
-                            {repoGroup.repo}
+                          <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                            {repoGroup.environments.reduce((sum, env) => sum + env.items.length, 0)} certs
                           </span>
-                        </span>
-                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                          {repoGroup.environments.reduce((sum, env) => sum + env.items.length, 0)} certs
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-                {!repoCollapsed && repoGroup.environments.map((envGroup) => {
-                  const envCollapsed = !!collapsedEnvs[`${repoGroup.repo}-${envGroup.environment}`]
-                  return (
-                    <Fragment key={`${repoGroup.repo}-${envGroup.environment}`}>
-                      <tbody>
-                        <tr style={{ background: 'var(--bg-overlay)' }}>
-                          <td colSpan={7} style={{ padding: '9px 18px 9px 34px', borderBottom: '1px solid var(--border)' }}>
-                            <div
-                              onClick={() => toggleEnvironment(repoGroup.repo, envGroup.environment)}
-                              onKeyDown={(event) => {
-                                if (event.key === 'Enter' || event.key === ' ') {
-                                  event.preventDefault()
-                                  toggleEnvironment(repoGroup.repo, envGroup.environment)
-                                }
-                              }}
-                              role="button"
-                              tabIndex={0}
-                              style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', cursor: 'pointer' }}
-                            >
-                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                                <span aria-hidden="true" style={{ color: 'var(--text-secondary)', fontSize: '11px', lineHeight: 1 }}>
-                                  {envCollapsed ? '＋' : '−'}
-                                </span>
-                                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                                  {envLabel(envGroup.environment)}
-                                </span>
-                              </span>
-                              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                                {envGroup.items.length} certs
-                              </span>
-                            </div>
-                          </td>
-                        </tr>
-                      </tbody>
-                      {!envCollapsed && (
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                  {!repoCollapsed && repoGroup.environments.map((envGroup) => {
+                    const envCollapsed = !!collapsedEnvs[`${repoGroup.repo}-${envGroup.environment}`]
+                    return (
+                      <Fragment key={`${repoGroup.repo}-${envGroup.environment}`}>
                         <tbody>
-                          {envGroup.items.map((cert) => {
-                            const isSelected = selectedId === cert.id
-                            return (
-                              <tr key={cert.id}
-                                className={`cert-row${isSelected ? ' selected' : ''}`}
-                                onClick={() => onSelectCert(cert)}
-                                style={{
-                                  borderBottom: '1px solid var(--border)',
-                                  background: isSelected ? 'var(--bg-overlay)' : undefined,
+                          <tr style={{ background: 'var(--bg-overlay)' }}>
+                            <td colSpan={colCount} style={{ padding: '9px 18px 9px 34px', borderBottom: '1px solid var(--border)' }}>
+                              <div
+                                onClick={() => toggleEnvironment(repoGroup.repo, envGroup.environment)}
+                                onKeyDown={(event) => {
+                                  if (event.key === 'Enter' || event.key === ' ') {
+                                    event.preventDefault()
+                                    toggleEnvironment(repoGroup.repo, envGroup.environment)
+                                  }
                                 }}
+                                role="button"
+                                tabIndex={0}
+                                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', cursor: 'pointer' }}
                               >
-                                <td style={{ padding: '13px 18px' }}>
-                                  <StatusBadge status={cert.status} daysLeft={cert.days_left} compact />
-                                </td>
-                                <td style={{ padding: '13px 18px', color: 'var(--text-primary)', fontSize: '13px', fontWeight: 500 }}>
-                                  {cert.label}
-                                </td>
-                                <td style={{ padding: '13px 18px' }}>
-                                  <span style={{
-                                    fontSize: '10.5px', fontWeight: 600,
-                                    letterSpacing: '0.02em', padding: '3px 8px',
-                                    borderRadius: 'var(--radius-full)', background: 'var(--bg-overlay)',
-                                    color: cert.cert_type === 'server' ? 'var(--accent)' : 'var(--text-secondary)',
-                                  }}>
-                                    {cert.cert_type === 'server' ? 'Server' : 'Client'}
+                                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                                  <span aria-hidden="true" style={{ color: 'var(--text-secondary)', fontSize: '11px', lineHeight: 1 }}>
+                                    {envCollapsed ? '＋' : '−'}
                                   </span>
-                                </td>
-                                <td className="mono" style={{ padding: '13px 18px', color: 'var(--text-mono)' }}>
-                                  {cert.subject_cn || '—'}
-                                </td>
-                                <td className="mono" style={{ padding: '13px 18px', color: 'var(--text-secondary)' }}>
-                                  {cert.issuer_cn || '—'}
-                                </td>
-                                <td style={{ padding: '13px 18px', color: 'var(--text-secondary)', fontSize: '12.5px' }}>
-                                  {fmtDate(cert.valid_from)}
-                                </td>
-                                <td style={{ padding: '13px 18px', fontSize: '12.5px', fontWeight: 500,
-                                  color: cert.status === 'expired' ? 'var(--expired)' :
-                                         cert.status === 'critical' ? 'var(--critical)' :
-                                         cert.status === 'warning' ? 'var(--warning)' : 'var(--text-secondary)',
-                                }}>
-                                  {fmtDate(cert.valid_to)}
-                                </td>
-                              </tr>
-                            )
-                          })}
+                                  <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                    {envLabel(envGroup.environment)}
+                                  </span>
+                                </span>
+                                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                                  {envGroup.items.length} certs
+                                </span>
+                              </div>
+                            </td>
+                          </tr>
                         </tbody>
-                      )}
-                    </Fragment>
-                  )
-                })}
-              </Fragment>
-            )
-          })}
-        </table>
+                        {!envCollapsed && (
+                          <tbody>
+                            {envGroup.items.map((cert) => {
+                              const isSelected = selectedId === cert.id
+                              return (
+                                <tr key={cert.id}
+                                  className={`cert-row${isSelected ? ' selected' : ''}`}
+                                  onClick={() => onSelectCert(cert)}
+                                  style={{
+                                    borderBottom: '1px solid var(--border)',
+                                    background: isSelected ? 'var(--bg-overlay)' : undefined,
+                                  }}
+                                >
+                                  <td style={{ padding: '13px 18px' }}>
+                                    <StatusBadge status={cert.status} daysLeft={cert.days_left} compact />
+                                  </td>
+                                  <td style={{ padding: '13px 18px', color: 'var(--text-primary)', fontSize: '13px', fontWeight: 500 }}>
+                                    <span style={truncate} title={cert.label}>{cert.label}</span>
+                                  </td>
+                                  <td className="mono" style={{ padding: '13px 18px', color: 'var(--text-mono)' }}>
+                                    <span style={truncate} title={cert.subject_cn || undefined}>{cert.subject_cn || '—'}</span>
+                                  </td>
+                                  <td className="mono" style={{ padding: '13px 18px', color: 'var(--text-secondary)' }}>
+                                    <span style={truncate} title={cert.issuer_cn || undefined}>{cert.issuer_cn || '—'}</span>
+                                  </td>
+                                  <td style={{ padding: '13px 18px', color: 'var(--text-secondary)', fontSize: '12.5px' }}>
+                                    <span style={truncate}>{fmtDate(cert.valid_from)}</span>
+                                  </td>
+                                  <td style={{ padding: '13px 18px', fontSize: '12.5px', fontWeight: 500,
+                                    color: cert.status === 'expired' ? 'var(--expired)' :
+                                           cert.status === 'critical' ? 'var(--critical)' :
+                                           cert.status === 'warning' ? 'var(--warning)' : 'var(--text-secondary)',
+                                  }}>
+                                    <span style={truncate}>{fmtDate(cert.valid_to)}</span>
+                                  </td>
+                                </tr>
+                              )
+                            })}
+                          </tbody>
+                        )}
+                      </Fragment>
+                    )
+                  })}
+                </Fragment>
+              )
+            })}
+          </table>
+        </div>
       </div>
     </div>
   )
