@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { runAllChecksForEndpoint, type CheckResult } from '@/lib/runCheck'
 import { endpoints } from '@/lib/endpoints'
+import { logger } from '@/lib/logger'
 
 type ScanError = { error: string; changed: false; endpoint_id?: string }
 type ScanItem  = CheckResult | ScanError
@@ -20,12 +21,12 @@ export async function POST(req: Request) {
     ? allEndpoints.filter((e) => e.id === endpointId)
     : allEndpoints
 
-  console.log(
+  logger.log(
     `[scan] Starting scan ${endpointId ? `endpoint_id=${endpointId}` : 'all endpoints'} targets=${targets.length}`
   )
 
   if (endpointId && targets.length === 0) {
-    console.error(`[scan] Unknown endpoint_id: ${endpointId}`)
+    logger.error(`[scan] Unknown endpoint_id: ${endpointId}`)
     return NextResponse.json(
       { error: `Unknown endpoint_id: ${endpointId}` },
       { status: 404 }
@@ -53,7 +54,7 @@ export async function POST(req: Request) {
     const changed = results.filter((r) => r.changed).length
     const errors  = results.filter((r): r is ScanError => 'error' in r).length
 
-    console.log(
+    logger.log(
       `[scan] Completed scan: scanned=${results.length - errors} changed=${changed} errors=${errors}`
     )
 
@@ -64,7 +65,7 @@ export async function POST(req: Request) {
       results,
     })
   } catch (err) {
-    console.error('[POST /api/scan] unexpected failure:', err)
+    logger.error('[POST /api/scan] unexpected failure:', err)
     return NextResponse.json({ error: 'Scan failed unexpectedly' }, { status: 500 })
   }
 }

@@ -1,5 +1,6 @@
 import * as tls from 'tls'
 import type { RawCertData } from './types'
+import { logger } from './logger'
 
 export interface ScanResult {
   cert: RawCertData
@@ -27,7 +28,7 @@ export async function scanServerCert(
   const port = parseInt(url.port || '443', 10)
 
   const authMode = clientAuth ? 'with client cert' : 'without client cert'
-  console.log(`[certScanner] Connecting to ${host}:${port} ${authMode}`)
+  logger.log(`[certScanner] Connecting to ${host}:${port} ${authMode}`)
 
   return new Promise((resolve, reject) => {
     const socket = tls.connect(
@@ -48,7 +49,7 @@ export async function scanServerCert(
           return reject(new Error(`No certificate returned from ${host}:${port}`))
         }
 
-        console.log(
+        logger.log(
           `[certScanner] Connected to ${host}:${port} peer_cn=${peerCert.subject?.CN ?? 'unknown'}`
         )
         resolve({ cert: normaliseTlsCert(peerCert), raw: peerCert.raw })
@@ -56,13 +57,13 @@ export async function scanServerCert(
     )
 
     socket.on('error', (err: NodeJS.ErrnoException) => {
-      console.error(`[certScanner] TLS error to ${host}:${port}:`, err)
+      logger.error(`[certScanner] TLS error to ${host}:${port}:`, err)
       // ECONNRESET can happen on strict mTLS — try to salvage cert first
       try {
         const peerCert = socket.getPeerCertificate(true)
         if (peerCert?.subject) {
           socket.destroy()
-          console.log(
+          logger.log(
             `[certScanner] Salvaged peer cert after error from ${host}:${port} peer_cn=${peerCert.subject?.CN ?? 'unknown'}`
           )
           return resolve({ cert: normaliseTlsCert(peerCert), raw: peerCert.raw })
@@ -74,7 +75,7 @@ export async function scanServerCert(
     })
 
     socket.setTimeout(10_000, () => {
-      console.error(`[certScanner] TLS timeout to ${host}:${port}`)
+      logger.error(`[certScanner] TLS timeout to ${host}:${port}`)
       socket.destroy()
       reject(new Error(`TLS connection to ${host}:${port} timed out`))
     })

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { getCertHistory } from '@/lib/db'
 import { daysLeft, certStatus } from '@/lib/scheduleCalc'
 import { formatFingerprint } from '@/lib/fingerprint'
+import { logger } from '@/lib/logger'
 
 interface RouteParams {
   params: Promise<{ id: string }>
@@ -27,7 +28,7 @@ export async function GET(_req: Request, { params }: RouteParams) {
 
     return NextResponse.json({ endpoint_id: endpointId, history: enriched })
   } catch (err) {
-    console.error(`[GET /api/certs/${endpointId}/history]`, err)
+    logger.error(`[GET /api/certs/${endpointId}/history]`, err)
     return NextResponse.json(
       { error: 'Failed to fetch cert history' },
       { status: 500 }

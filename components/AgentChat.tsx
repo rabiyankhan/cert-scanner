@@ -67,13 +67,13 @@ export default function AgentChat() {
         onClick={() => setOpen(!open)}
         style={{
           position: 'fixed', bottom: '24px', right: '24px', zIndex: 60,
-          width: '48px', height: '48px', borderRadius: '50%',
+          width: '50px', height: '50px', borderRadius: 'var(--radius-full)',
           background: open ? 'var(--bg-elevated)' : 'var(--accent)',
-          border: `1px solid ${open ? 'var(--border-bright)' : 'transparent'}`,
-          color: open ? 'var(--text-secondary)' : '#0a0c0f',
+          border: `1px solid ${open ? 'var(--border)' : 'transparent'}`,
+          color: open ? 'var(--text-secondary)' : 'var(--accent-fg)',
           fontSize: '18px', cursor: 'pointer',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
-          boxShadow: '0 4px 24px rgba(0,0,0,0.4)',
+          boxShadow: 'var(--shadow-md)',
           transition: 'all 0.2s ease',
         }}
         title={open ? 'Close AI assistant' : 'Open AI assistant'}
@@ -84,48 +84,48 @@ export default function AgentChat() {
       {/* Chat panel */}
       {open && (
         <div className="animate-slide-right" style={{
-          position: 'fixed', bottom: '84px', right: '24px', zIndex: 60,
+          position: 'fixed', bottom: '86px', right: '24px', zIndex: 60,
           width: '420px', maxHeight: '560px',
-          background: 'var(--bg-surface)', border: '1px solid var(--border-bright)',
-          borderRadius: '10px', display: 'flex', flexDirection: 'column',
-          boxShadow: '0 8px 48px rgba(0,0,0,0.6)', overflow: 'hidden',
+          background: 'var(--bg-surface)', border: '1px solid var(--border)',
+          borderRadius: 'var(--radius-lg)', display: 'flex', flexDirection: 'column',
+          boxShadow: 'var(--shadow-lg)', overflow: 'hidden',
         }}>
 
           {/* Header */}
           <div style={{
-            padding: '12px 16px', borderBottom: '1px solid var(--border)',
+            padding: '14px 18px', borderBottom: '1px solid var(--border)',
             display: 'flex', alignItems: 'center', gap: '10px',
           }}>
             <div style={{
-              width: '28px', height: '28px', borderRadius: '50%',
-              background: 'var(--accent-dim)', border: '1px solid rgba(56,189,248,0.3)',
+              width: '30px', height: '30px', borderRadius: 'var(--radius-full)',
+              background: 'var(--accent-dim)', border: '1px solid var(--accent-border)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               fontSize: '13px', color: 'var(--accent)',
             }}>◈</div>
             <div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
+              <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
                 Cert AI
               </div>
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                 mTLS certificate assistant
               </div>
             </div>
           </div>
 
           {/* Messages */}
-          <div style={{ flex: 1, overflowY: 'auto', padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ flex: 1, overflowY: 'auto', padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
 
             {messages.length === 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <p style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px' }}>
+                <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>
                   Ask me anything about your certificates:
                 </p>
                 {SUGGESTIONS.map((s) => (
                   <button key={s} onClick={() => send(s)} style={{
                     background: 'var(--bg-elevated)', border: '1px solid var(--border)',
-                    borderRadius: '4px', padding: '8px 10px', textAlign: 'left',
+                    borderRadius: 'var(--radius-md)', padding: '9px 12px', textAlign: 'left',
                     cursor: 'pointer', color: 'var(--text-secondary)',
-                    fontFamily: 'var(--font-mono)', fontSize: '11px',
+                    fontSize: '12px',
                     transition: 'border-color 0.15s, color 0.15s',
                   }}
                     onMouseEnter={(e) => { (e.target as HTMLElement).style.borderColor = 'var(--accent)'; (e.target as HTMLElement).style.color = 'var(--accent)' }}
@@ -143,12 +143,11 @@ export default function AgentChat() {
                 justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start',
               }}>
                 <div style={{
-                  maxWidth: '90%', padding: '9px 12px', borderRadius: '6px',
-                  fontFamily: m.role === 'assistant' ? 'var(--font-sans)' : 'var(--font-mono)',
-                  fontSize: m.role === 'assistant' ? '13px' : '12px',
+                  maxWidth: '90%', padding: '10px 13px', borderRadius: 'var(--radius-md)',
+                  fontSize: '13px',
                   lineHeight: 1.6,
                   background: m.role === 'user' ? 'var(--accent-dim)' : 'var(--bg-elevated)',
-                  border: `1px solid ${m.role === 'user' ? 'rgba(56,189,248,0.25)' : 'var(--border)'}`,
+                  border: `1px solid ${m.role === 'user' ? 'var(--accent-border)' : 'var(--border)'}`,
                   color: m.role === 'user' ? 'var(--accent)' : 'var(--text-primary)',
                   whiteSpace: 'pre-wrap',
                 }}>
@@ -172,7 +171,7 @@ export default function AgentChat() {
           </div>
 
           {/* Input */}
-          <div style={{ padding: '12px 16px', borderTop: '1px solid var(--border)', display: 'flex', gap: '8px' }}>
+          <div style={{ padding: '14px 18px', borderTop: '1px solid var(--border)', display: 'flex', gap: '8px' }}>
             <input
               ref={inputRef}
               value={input}
@@ -181,10 +180,10 @@ export default function AgentChat() {
               placeholder="Ask about certs…"
               disabled={loading}
               style={{
-                flex: 1, padding: '8px 10px',
+                flex: 1, padding: '9px 14px',
                 background: 'var(--bg-elevated)', border: '1px solid var(--border)',
-                borderRadius: '4px', color: 'var(--text-primary)',
-                fontFamily: 'var(--font-mono)', fontSize: '12px', outline: 'none',
+                borderRadius: 'var(--radius-full)', color: 'var(--text-primary)',
+                fontSize: '13px', outline: 'none',
                 opacity: loading ? 0.6 : 1,
               }}
             />
@@ -192,13 +191,13 @@ export default function AgentChat() {
               onClick={() => send()}
               disabled={!input.trim() || loading}
               style={{
-                padding: '8px 14px', borderRadius: '4px',
+                width: '38px', height: '38px', borderRadius: 'var(--radius-full)',
                 background: input.trim() && !loading ? 'var(--accent)' : 'var(--bg-elevated)',
                 border: '1px solid var(--border)',
-                color: input.trim() && !loading ? '#0a0c0f' : 'var(--text-muted)',
-                fontFamily: 'var(--font-mono)', fontSize: '12px', fontWeight: 600,
+                color: input.trim() && !loading ? 'var(--accent-fg)' : 'var(--text-muted)',
+                fontSize: '14px', fontWeight: 600,
                 cursor: input.trim() && !loading ? 'pointer' : 'default',
-                transition: 'all 0.15s',
+                transition: 'all 0.15s', flexShrink: 0,
               }}
             >
               →

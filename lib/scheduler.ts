@@ -2,6 +2,7 @@ import cron from 'node-cron'
 import { getDueEndpoints, advanceCheckToNow } from './db'
 import { runCheck } from './runCheck'
 import { endpoints } from './endpoints'
+import { logger } from './logger'
 import type { EndpointConfig, CertType } from './types'
 
 const endpointMap = new Map<string, EndpointConfig>(
@@ -33,35 +34,35 @@ export function startScheduler(): void {
       const due = await getDueEndpoints()
       if (due.length === 0) return
 
-      console.log(`[scheduler] ${due.length} endpoint(s) due for check`)
+      logger.log(`[scheduler] ${due.length} endpoint(s) due for check`)
 
       await Promise.allSettled(
         due.map(({ endpoint_id, cert_type }) => {
           const endpoint = endpointMap.get(endpoint_id)
           if (!endpoint) {
-            console.warn(`[scheduler] Unknown endpoint_id: ${endpoint_id}`)
+            logger.warn(`[scheduler] Unknown endpoint_id: ${endpoint_id}`)
             return Promise.resolve()
           }
           return runCheck(endpoint, cert_type as CertType).then((result) => {
             const tag = `[${endpoint.label} / ${cert_type}]`
             if (result.error) {
-              console.error(`${tag} Check failed: ${result.error}`)
+              logger.error(`${tag} Check failed: ${result.error}`)
             } else if (result.changed) {
-              console.log(`${tag} Cert renewed — new expiry: ${result.valid_to}`)
+              logger.log(`${tag} Cert renewed — new expiry: ${result.valid_to}`)
             } else {
-              console.log(`${tag} No change. Next check: ${result.days_left}d left`)
+              logger.log(`${tag} No change. Next check: ${result.days_left}d left`)
             }
           })
         })
       )
     } catch (err) {
-      console.error('[scheduler] Poll job error:', err)
+      logger.error('[scheduler] Poll job error:', err)
     }
   })
 
   // ── CT log watcher: daily at 06:00 ─────────────────────────────────────────
   cron.schedule('0 6 * * *', async () => {
-    console.log('[ct-watcher] Running daily CT log check')
+    logger.log('[ct-watcher] Running daily CT log check')
     await Promise.allSettled(
       endpoints
         .filter((e) => e.serverUrl)
@@ -69,7 +70,7 @@ export function startScheduler(): void {
     )
   })
 
-  console.log('[scheduler] Started — poll every 15 min, CT log check daily at 06:00')
+  logger.log('[scheduler] Started — poll every 15 min, CT log check daily at 06:00')
 }
 
 /**
@@ -109,12 +110,12 @@ async function checkCtLogs(endpoint: EndpointConfig): Promise<void> {
     const storedSerial = rows[0]?.serial_number ?? null
 
     if (storedSerial && latest.serial_number !== storedSerial) {
-      console.log(
+      logger.log(
         `[ct-watcher] New serial detected for ${hostname} — advancing check to now`
       )
       await advanceCheckToNow(endpoint.id)
     }
   } catch (err) {
-    console.error(`[ct-watcher] Error checking ${endpoint.serverUrl}:`, err)
+    logger.error(`[ct-watcher] Error checking ${endpoint.serverUrl}:`, err)
   }
 }

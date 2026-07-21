@@ -1,11 +1,18 @@
 import * as forge from 'node-forge'
 import type { RawCertData, EndpointConfig } from './types'
+import { logger } from './logger'
 
 interface GitHubContentsResponse {
   content: string       // base64-encoded file content
   encoding: string
   sha: string
   name: string
+}
+
+function buildBranchCandidates(endpoint?: EndpointConfig): string[] {
+  const requested = endpoint?.branch || process.env.GITHUB_BRANCH || 'main'
+  const candidates = [requested, 'develop', 'main']
+  return [...new Set(candidates.filter(Boolean))]
 }
 
 export interface ClientCertData extends RawCertData {
@@ -21,37 +28,63 @@ export interface ClientCertData extends RawCertData {
 async function fetchFileFromGitHub(filePath: string, endpoint?: EndpointConfig): Promise<string> {
   const token  = process.env.GITHUB_TOKEN
   const repo   = endpoint?.repo || process.env.GITHUB_REPO
-  const branch = endpoint?.branch || process.env.GITHUB_BRANCH || 'main'
 
   if (!token || !repo) {
     throw new Error('GITHUB_TOKEN and a repository target must be set')
   }
 
-  const url = `https://api.github.com/repos/${repo}/contents/${filePath}?ref=${branch}`
+  const branches = buildBranchCandidates(endpoint)
+  let lastError: Error | null = null
 
-  const response = await fetch(url, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept:        'application/vnd.github.v3+json',
-      'User-Agent':  'cert-scanner/1.0',
-    },
-    cache: 'no-store',
-  })
+  for (const branch of branches) {
+    const url = `https://api.github.com/repos/${repo}/contents/${filePath}?ref=${branch}`
 
-  if (!response.ok) {
+    const response = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept:        'application/vnd.github.v3+json',
+        'User-Agent':  'cert-scanner/1.0',
+      },
+      cache: 'no-store',
+    })
+
+    if (response.ok) {
+      const data = (await response.json()) as GitHubContentsResponse
+      if (data.encoding !== 'base64') {
+        throw new Error(`Unexpected encoding from GitHub API: ${data.encoding}`)
+      }
+      return Buffer.from(data.content, 'base64').toString('utf8')
+    }
+
     const body = await response.text()
-    throw new Error(
-      `GitHub API error fetching ${filePath}: ${response.status} ${response.statusText} — ${body}`
-    )
+
+    if (response.status === 404) {
+      if (branch === branches[0]) {
+        if (repo) {
+          logger.error(`MISSING BRANCH: ${branch}`)
+        }
+      }
+
+      const isMissingRepo = body.includes('Not Found') || body.includes('no commit found')
+      if (isMissingRepo) {
+        logger.error(`MISSING REPO: ${repo}`)
+        throw new Error(`MISSING REPO: ${repo}`)
+      }
+
+      lastError = new Error(`GitHub API error fetching ${filePath}: ${response.status} ${response.statusText} — ${body}`)
+      continue
+    }
+
+    throw new Error(`GitHub API error fetching ${filePath}: ${response.status} ${response.statusText} — ${body}`)
   }
 
-  const data = (await response.json()) as GitHubContentsResponse
-
-  if (data.encoding !== 'base64') {
-    throw new Error(`Unexpected encoding from GitHub API: ${data.encoding}`)
+  if (lastError) {
+    const missingPath = filePath
+    logger.error(`MISSING CERTIFICATE: ${missingPath}`)
+    throw new Error(`MISSING CERTIFICATE: ${missingPath}`)
   }
 
-  return Buffer.from(data.content, 'base64').toString('utf8')
+  throw new Error(`Unable to fetch ${filePath} from GitHub`)
 }
 
 /**
@@ -71,24 +104,32 @@ export async function readCertFromGitHub(
   const repo   = endpoint?.repo || process.env.GITHUB_REPO
   const branch = endpoint?.branch || process.env.GITHUB_BRANCH || 'main'
 
-  console.log(
+  logger.log(
     `[githubCertReader] Fetching client cert from GitHub repo=${repo} ref=${branch} cert=${certPath}${keyPath ? ` key=${keyPath}` : ''}`
   )
 
   let pem: string
 
-  if (keyPath) {
-    // Separate cert and key files
-    const certContent = await fetchFileFromGitHub(certPath, endpoint)
-    const keyContent = await fetchFileFromGitHub(keyPath, endpoint)
-    pem = certContent + '\n' + keyContent
-  } else {
-    // Combined cert+key file
-    pem = await fetchFileFromGitHub(certPath, endpoint)
+  try {
+    if (keyPath) {
+      // Separate cert and key files
+      const certContent = await fetchFileFromGitHub(certPath, endpoint)
+      const keyContent = await fetchFileFromGitHub(keyPath, endpoint)
+      pem = certContent + '\n' + keyContent
+    } else {
+      // Combined cert+key file
+      pem = await fetchFileFromGitHub(certPath, endpoint)
+    }
+  } catch (err) {
+    const message = (err as Error).message
+    if (message.startsWith('MISSING REPO:') || message.startsWith('MISSING BRANCH:') || message.startsWith('MISSING CERTIFICATE:')) {
+      throw err
+    }
+    throw err
   }
 
-  console.log(`[githubCertReader] Successfully fetched client cert from GitHub`)
-  return parsePemClientCert(pem)
+  logger.log(`[githubCertReader] Successfully fetched client cert from GitHub`)
+  return parsePemClientCert(pem, certPath)
 }
 
 /**
@@ -103,11 +144,11 @@ export async function readCertOnlyFromGitHub(filePath: string, endpoint?: Endpoi
   const repo   = endpoint?.repo || process.env.GITHUB_REPO
   const branch = endpoint?.branch || process.env.GITHUB_BRANCH || 'main'
 
-  console.log(`[githubCertReader] Fetching cert (monitor mode) ${filePath} from GitHub repo=${repo} ref=${branch}`)
+  logger.log(`[githubCertReader] Fetching cert (monitor mode) ${filePath} from GitHub repo=${repo} ref=${branch}`)
 
   const pem = await fetchFileFromGitHub(filePath, endpoint)
-  console.log(`[githubCertReader] Successfully fetched cert ${filePath} from GitHub`)
-  return parsePemCertOnly(pem)
+  logger.log(`[githubCertReader] Successfully fetched cert ${filePath} from GitHub`)
+  return parsePemCertOnly(pem, filePath)
 }
 
 // ─── Helper Functions ─────────────────────────────────────────────────────────
@@ -147,22 +188,27 @@ function normalizePemInput(pem: string): string {
   const normalized = pem.replace(/\r/g, '').trim()
   const match = normalized.match(/-----BEGIN [A-Z0-9 ]+-----[\s\S]*?-----END [A-Z0-9 ]+-----/)
   const cleaned = match ? match[0].trim() : normalized
-  console.log('[githubCertReader] normalized PEM:', cleaned)
   return cleaned
 }
 
-function parsePemClientCert(pem: string): ClientCertData {
+function parsePemClientCert(pem: string, sourcePath?: string): ClientCertData {
   const normalizedPem = normalizePemInput(pem)
 
-  const entries = forge.pem.decode(normalizedPem)
+  let entries: ReturnType<typeof forge.pem.decode>
+  try {
+    entries = forge.pem.decode(normalizedPem)
+  } catch (err) {
+    const path = sourcePath || 'certificate'
+    logger.error(`PARSE ERROR: ${path}`)
+    throw new Error(`PARSE ERROR: ${path}`)
+  }
   const certEntries = entries.filter((entry) => entry.type === 'CERTIFICATE')
   const keyEntries = entries.filter((entry) => entry.type.endsWith('PRIVATE KEY'))
 
-  if (certEntries.length === 0) {
-    throw new Error('No certificate found in GitHub PEM file')
-  }
-  if (keyEntries.length === 0) {
-    throw new Error('No private key found in GitHub PEM file')
+  if (certEntries.length === 0 || keyEntries.length === 0) {
+    const path = sourcePath || 'certificate'
+    logger.error(`PARSE ERROR: ${path}`)
+    throw new Error(`PARSE ERROR: ${path}`)
   }
 
   const certPem = certEntries.map((entry) => forge.pem.encode(entry)).join('\n')
@@ -172,7 +218,9 @@ function parsePemClientCert(pem: string): ClientCertData {
   try {
     cert = forge.pki.certificateFromPem(certPem)
   } catch (err) {
-    throw new Error(`Failed to parse PEM certificate: ${(err as Error).message}`)
+    const path = sourcePath || 'certificate'
+    logger.error(`PARSE ERROR: ${path}`)
+    throw new Error(`PARSE ERROR: ${path}`)
   }
 
   const san: string[] = []
@@ -208,14 +256,23 @@ function parsePemClientCert(pem: string): ClientCertData {
   }
 }
 
-function parsePemCertOnly(pem: string): RawCertData {
+function parsePemCertOnly(pem: string, sourcePath?: string): RawCertData {
   const normalizedPem = normalizePemInput(pem)
 
-  const entries = forge.pem.decode(normalizedPem)
+  let entries: ReturnType<typeof forge.pem.decode>
+  try {
+    entries = forge.pem.decode(normalizedPem)
+  } catch (err) {
+    const path = sourcePath || 'certificate'
+    logger.error(`PARSE ERROR: ${path}`)
+    throw new Error(`PARSE ERROR: ${path}`)
+  }
   const certEntries = entries.filter((entry) => entry.type === 'CERTIFICATE')
 
   if (certEntries.length === 0) {
-    throw new Error('No certificate found in GitHub PEM file')
+    const path = sourcePath || 'certificate'
+    logger.error(`PARSE ERROR: ${path}`)
+    throw new Error(`PARSE ERROR: ${path}`)
   }
 
   const certPem = certEntries.map((entry) => forge.pem.encode(entry)).join('\n')
@@ -224,7 +281,9 @@ function parsePemCertOnly(pem: string): RawCertData {
   try {
     cert = forge.pki.certificateFromPem(certPem)
   } catch (err) {
-    throw new Error(`Failed to parse PEM certificate: ${(err as Error).message}`)
+    const path = sourcePath || 'certificate'
+    logger.error(`PARSE ERROR: ${path}`)
+    throw new Error(`PARSE ERROR: ${path}`)
   }
 
   const san: string[] = []
@@ -245,8 +304,8 @@ function parsePemCertOnly(pem: string): RawCertData {
   const issuer_o_value = (cert.issuer as Record<string, unknown>).organizationName as string || (cert.issuer as Record<string, unknown>).O as string || getField(cert.issuer.attributes, 'O')
   const issuer_o = issuer_o_value ? (issuer_o_value as string) : null
 
-  console.log(`[parsePemCertOnly] Extracted: subject_cn="${subject_cn}" issuer_cn="${issuer_cn}"`)
-  console.log(`[parsePemCertOnly] subject.attributes:`, (cert.subject.attributes || []).map((a) => ({
+  logger.log(`[parsePemCertOnly] Extracted: subject_cn="${subject_cn}" issuer_cn="${issuer_cn}"`)
+  logger.log(`[parsePemCertOnly] subject.attributes:`, (cert.subject.attributes || []).map((a) => ({
     shortName: a.shortName,
     value: a.value
   })))

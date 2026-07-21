@@ -5,6 +5,7 @@ import { computeFingerprint } from './fingerprint'
 import { getCurrentCert, insertCert, touchCert } from './db'
 import { nextCheckDate, certStatus, daysLeft } from './scheduleCalc'
 import { notify } from './notifier'
+import { logger } from './logger'
 import type { EndpointConfig, CertType, RawCertData } from './types'
 
 export interface CheckResult {
@@ -33,7 +34,7 @@ export async function runCheck(
 ): Promise<CheckResult> {
   let rawCert: RawCertData
 
-  console.log(
+  logger.log(
     `[runCheck] Starting ${certType} scan for endpoint=${endpoint.id} label=${endpoint.label}`
   )
 
@@ -42,7 +43,7 @@ export async function runCheck(
     let clientCertData: RawCertData | null = null
 
     if (endpoint.clientCertGithubPath) {
-      console.log(
+      logger.log(
         `[runCheck] Loading client cert from GitHub for endpoint=${endpoint.id} path=${endpoint.clientCertGithubPath}${endpoint.clientKeyGithubPath ? ` key=${endpoint.clientKeyGithubPath}` : ''}`
       )
       const githubCert = await readCertFromGitHub(endpoint.clientCertGithubPath, endpoint.clientKeyGithubPath, endpoint)
@@ -58,13 +59,13 @@ export async function runCheck(
         rawCert.raw = result.raw
       } else if (endpoint.certMonitorGithubPath) {
         // Monitor server cert from GitHub (cert-only, no TLS)
-        console.log(
+        logger.log(
           `[runCheck] Loading server cert from GitHub for monitoring (cert only) for endpoint=${endpoint.id} path=${endpoint.certMonitorGithubPath}`
         )
         rawCert = await readCertOnlyFromGitHub(endpoint.certMonitorGithubPath, endpoint)
       } else {
         const errorMessage = 'No serverUrl or certMonitorGithubPath configured for server cert check'
-        console.error(`[runCheck] ${endpoint.id} server cert scan failed: ${errorMessage}`)
+        logger.error(`[runCheck] ${endpoint.id} server cert scan failed: ${errorMessage}`)
         return {
           endpoint_id: endpoint.id,
           cert_type: certType,
@@ -79,7 +80,7 @@ export async function runCheck(
     } else {
       // Client cert check — can use either certMonitorGithubPath (cert only) or clientCertGithubPath (cert + key)
       if (endpoint.certMonitorGithubPath) {
-        console.log(
+        logger.log(
           `[runCheck] Loading client cert from GitHub for monitoring (cert only) for endpoint=${endpoint.id} path=${endpoint.certMonitorGithubPath}`
         )
         rawCert = await readCertOnlyFromGitHub(endpoint.certMonitorGithubPath, endpoint)
@@ -87,7 +88,7 @@ export async function runCheck(
         rawCert = clientCertData ?? await readCertFromGitHub(endpoint.clientCertGithubPath, undefined, endpoint)
       } else {
         const errorMessage = 'No certMonitorGithubPath or clientCertGithubPath configured for this endpoint'
-        console.error(`[runCheck] ${endpoint.id} client cert scan failed: ${errorMessage}`)
+        logger.error(`[runCheck] ${endpoint.id} client cert scan failed: ${errorMessage}`)
         return {
           endpoint_id: endpoint.id,
           cert_type: certType,
@@ -101,7 +102,7 @@ export async function runCheck(
       }
     }
   } catch (err) {
-    console.error(`[runCheck] ${endpoint.id} (${certType}) scan failed:`, err)
+    logger.error(`[runCheck] ${endpoint.id} (${certType}) scan failed:`, err)
     return {
       endpoint_id: endpoint.id,
       cert_type: certType,
@@ -122,7 +123,7 @@ export async function runCheck(
   const status         = certStatus(rawCert.valid_to)
 
   if (changed) {
-    console.log(`[runCheck] About to insert cert for ${endpoint.id} (${certType}):`, {
+    logger.log(`[runCheck] About to insert cert for ${endpoint.id} (${certType}):`, {
       subject_cn: rawCert.subject_cn,
       subject_o: rawCert.subject_o,
       issuer_cn: rawCert.issuer_cn,
@@ -147,7 +148,7 @@ export async function runCheck(
       is_current:    true,
     })
 
-    console.log(
+    logger.log(
       `[runCheck] ${endpoint.id} (${certType}) cert updated changed=${changed} valid_to=${rawCert.valid_to}`
     )
 
@@ -167,7 +168,7 @@ export async function runCheck(
   } else {
     // No change — just update timestamps
     await touchCert(endpoint.id, certType, nextCheck)
-    console.log(
+    logger.log(
       `[runCheck] ${endpoint.id} (${certType}) no change updated next_check_at=${nextCheck}`
     )
   }
@@ -186,7 +187,7 @@ export async function runCheck(
     })
   }
 
-  console.log(
+  logger.log(
     `[runCheck] Completed ${endpoint.id} (${certType}) status=${status} days_left=${dl} changed=${changed}`
   )
 

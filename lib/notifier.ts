@@ -1,4 +1,5 @@
 import type { NotificationPayload } from './types'
+import { logger } from './logger'
 
 /**
  * Dispatches a notification to all configured channels (Slack, webhook).
@@ -73,7 +74,7 @@ async function notifySlack(payload: NotificationPayload): Promise<void> {
   })
 
   if (!res.ok) {
-    console.error(`[notifier] Slack webhook failed: ${res.status} ${await res.text()}`)
+    logger.error(`[notifier] Slack webhook failed: ${res.status} ${await res.text()}`)
   }
 }
 
@@ -90,7 +91,7 @@ async function notifyWebhook(payload: NotificationPayload): Promise<void> {
   })
 
   if (!res.ok) {
-    console.error(`[notifier] Webhook failed: ${res.status} ${await res.text()}`)
+    logger.error(`[notifier] Webhook failed: ${res.status} ${await res.text()}`)
   }
 }
 

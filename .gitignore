@@ -23,6 +23,9 @@
 # misc
 .DS_Store
 
+# logs
+/logs
+
 # debug
 npm-debug.log*
 yarn-debug.log*

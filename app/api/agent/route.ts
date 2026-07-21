@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { runAgent } from '@/lib/agent'
+import { logger } from '@/lib/logger'
 import type { AgentMessage } from '@/lib/agent'
 
 /**
@@ -55,7 +56,7 @@ export async function POST(req: Request) {
     const response = await runAgent(messages)
     return NextResponse.json({ response })
   } catch (err) {
-    console.error('[POST /api/agent]', err)
+    logger.error('[POST /api/agent]', err)
     return NextResponse.json(
       { error: 'Agent request failed', detail: (err as Error).message },
       { status: 500 }

@@ -12,18 +12,18 @@ interface Props {
 }
 
 type SortKey = 'status' | 'label' | 'cert_type' | 'subject_cn' | 'issuer_cn' | 'valid_from' | 'valid_to'
-type TabKey = 'soon' | 'medium' | 'long'
+type TabKey = 'all' | 'soon' | 'medium' | 'long'
 
 const statusOrder: Record<string, number> = { expired: 0, critical: 1, warning: 2, valid: 3 }
 
-const COL_HEADERS: { key: SortKey; label: string; mono?: boolean }[] = [
-  { key: 'status',     label: 'STATUS'       },
-  { key: 'label',      label: 'ENDPOINT'     },
-  { key: 'cert_type',  label: 'TYPE'         },
-  { key: 'subject_cn', label: 'SUBJECT CN',  mono: true },
-  { key: 'issuer_cn',  label: 'ISSUER CN',   mono: true },
-  { key: 'valid_from', label: 'ISSUED',      mono: true },
-  { key: 'valid_to',   label: 'EXPIRES',     mono: true },
+const COL_HEADERS: { key: SortKey; label: string }[] = [
+  { key: 'status',     label: 'Status'     },
+  { key: 'label',      label: 'Endpoint'   },
+  { key: 'cert_type',  label: 'Type'       },
+  { key: 'subject_cn', label: 'Subject CN' },
+  { key: 'issuer_cn',  label: 'Issuer CN'  },
+  { key: 'valid_from', label: 'Issued'     },
+  { key: 'valid_to',   label: 'Expires'    },
 ]
 
 function fmtDate(iso: string) {
@@ -34,7 +34,7 @@ export default function CertTable({ certs, onSelectCert, selectedId, isScanning 
   const [sortKey, setSortKey]   = useState<SortKey>('status')
   const [sortAsc, setSortAsc]   = useState(true)
   const [filter, setFilter]     = useState('')
-  const [activeTab, setActiveTab] = useState<TabKey>('soon')
+  const [activeTab, setActiveTab] = useState<TabKey>('all')
   const [collapsedRepos, setCollapsedRepos] = useState<Record<string, boolean>>({})
   const [collapsedEnvs, setCollapsedEnvs] = useState<Record<string, boolean>>({})
 
@@ -43,10 +43,11 @@ export default function CertTable({ certs, onSelectCert, selectedId, isScanning 
     else { setSortKey(key); setSortAsc(true) }
   }
 
-  const tabConfig: Record<TabKey, { label: string; description: string; matcher: (daysLeft: number) => boolean }> = {
-    soon:   { label: 'Expiring Soon', description: '30 days or less', matcher: (daysLeft) => daysLeft <= 30 },
-    medium: { label: 'Within 90 Days', description: '31–90 days', matcher: (daysLeft) => daysLeft > 30 && daysLeft <= 90 },
-    long:   { label: 'Longer Term', description: 'More than 90 days', matcher: (daysLeft) => daysLeft > 90 },
+  const tabConfig: Record<TabKey, { label: string; color: string; matcher: (daysLeft: number) => boolean }> = {
+    all:    { label: 'All Certificates',         color: 'var(--text-primary)', matcher: () => true },
+    soon:   { label: 'Within 30 Days · Critical', color: 'var(--critical)',    matcher: (daysLeft) => daysLeft <= 30 },
+    medium: { label: 'Within 90 Days · Warning',  color: 'var(--warning)',     matcher: (daysLeft) => daysLeft > 30 && daysLeft <= 90 },
+    long:   { label: 'More than 90 Days · Valid', color: 'var(--valid)',       matcher: (daysLeft) => daysLeft > 90 },
   }
 
   const filtered = certs.filter((c) => {
@@ -121,76 +122,91 @@ export default function CertTable({ certs, onSelectCert, selectedId, isScanning 
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
 
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          {(Object.entries(tabConfig) as Array<[TabKey, { label: string; description: string }]>) .map(([key, config]) => {
-            const isActive = activeTab === key
-            return (
-              <button
-                key={key}
-                onClick={() => setActiveTab(key)}
-                style={{
-                  padding: '7px 10px', borderRadius: '999px', border: isActive ? '1px solid var(--accent)' : '1px solid var(--border)',
-                  background: isActive ? 'var(--accent-dim)' : 'var(--bg-elevated)', color: isActive ? 'var(--accent)' : 'var(--text-secondary)',
-                  fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600, cursor: 'pointer',
-                }}
-              >
-                {config.label}
-              </button>
-            )
-          })}
-        </div>
-        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text-muted)' }}>
-          {tabConfig[activeTab].description}
-        </span>
+      {/* Segmented tab control */}
+      <div style={{
+        display: 'inline-flex', gap: '2px', padding: '4px',
+        background: 'var(--bg-elevated)', border: '1px solid var(--border)',
+        borderRadius: 'var(--radius-full)', width: 'fit-content', flexWrap: 'wrap',
+      }}>
+        {(Object.entries(tabConfig) as Array<[TabKey, { label: string; color: string; matcher: (daysLeft: number) => boolean }]>).map(([key, config]) => {
+          const isActive = activeTab === key
+          const count = certs.filter((c) => config.matcher(c.days_left)).length
+          return (
+            <button
+              key={key}
+              onClick={() => setActiveTab(key)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: '7px',
+                padding: '8px 14px', border: 'none', cursor: 'pointer',
+                borderRadius: 'var(--radius-full)',
+                background: isActive ? 'var(--bg-surface)' : 'transparent',
+                boxShadow: isActive ? 'var(--shadow-sm)' : 'none',
+                fontSize: '12.5px', fontWeight: isActive ? 600 : 500,
+                color: isActive ? config.color : 'var(--text-muted)',
+                transition: 'all 0.15s ease', whiteSpace: 'nowrap',
+              }}
+            >
+              {config.label}
+              <span style={{
+                fontSize: '10px', padding: '1px 6px', borderRadius: 'var(--radius-full)',
+                background: isActive ? 'var(--bg-overlay)' : 'transparent',
+                color: isActive ? config.color : 'var(--text-muted)',
+                opacity: isActive ? 1 : 0.7,
+              }}>
+                {count}
+              </span>
+            </button>
+          )
+        })}
       </div>
 
       {/* Filter bar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        <div style={{ position: 'relative', flex: 1, maxWidth: '340px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+        <div style={{ position: 'relative', flex: 1, maxWidth: '360px' }}>
           <span style={{
-            position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)',
-            color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '12px', pointerEvents: 'none',
+            position: 'absolute', left: '14px', top: '50%', transform: 'translateY(-50%)',
+            color: 'var(--text-muted)', fontSize: '13px', pointerEvents: 'none',
           }}>⌕</span>
           <input
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="filter endpoints, CN, issuer…"
+            placeholder="Filter endpoints, CN, issuer…"
             style={{
-              width: '100%', padding: '7px 10px 7px 28px',
-              background: 'var(--bg-elevated)', border: '1px solid var(--border)',
-              borderRadius: '4px', color: 'var(--text-primary)',
-              fontFamily: 'var(--font-mono)', fontSize: '12px', outline: 'none',
+              width: '100%', padding: '9px 14px 9px 34px',
+              background: 'var(--bg-surface)', border: '1px solid var(--border)',
+              borderRadius: 'var(--radius-full)', color: 'var(--text-primary)',
+              fontSize: '13px', outline: 'none',
             }}
           />
         </div>
 
         {/* Summary chips */}
-        <div style={{ display: 'flex', gap: '8px', marginLeft: 'auto' }}>
+        <div style={{ display: 'flex', gap: '10px', marginLeft: 'auto', alignItems: 'center' }}>
           {(['expired','critical','warning','valid'] as const).map((s) => {
             const count = certs.filter((c) => c.status === s).length
             if (!count) return null
             return (
               <span key={s} style={{
-                fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 600,
-                color: `var(--${s})`, opacity: count ? 1 : 0.3,
+                fontSize: '12px', fontWeight: 600,
+                color: `var(--${s})`,
               }}>
-                {count} {s.toUpperCase()}
+                {count} {s[0].toUpperCase() + s.slice(1)}
               </span>
             )
           })}
-          <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>
+          <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>
             {certs.length} total
           </span>
         </div>
       </div>
 
-      {/* Table */}
+      {/* Table card */}
       <div style={{
         position: 'relative', background: 'var(--bg-surface)',
-        border: '1px solid var(--border)', borderRadius: '6px', overflow: 'hidden',
+        border: '1px solid var(--border)', borderRadius: 'var(--radius-lg)',
+        boxShadow: 'var(--shadow-sm)', overflow: 'hidden',
       }}>
         {/* Scan overlay animation */}
         {isScanning && <div className="scan-overlay" />}
@@ -202,11 +218,10 @@ export default function CertTable({ certs, onSelectCert, selectedId, isScanning 
                 <th key={key}
                   onClick={() => handleSort(key)}
                   style={{
-                    padding: '10px 14px', textAlign: 'left', whiteSpace: 'nowrap',
-                    fontFamily: 'var(--font-mono)', fontSize: '10px', fontWeight: 600,
-                    letterSpacing: '0.08em', color: sortKey === key ? 'var(--accent)' : 'var(--text-muted)',
+                    padding: '14px 18px', textAlign: 'left', whiteSpace: 'nowrap',
+                    fontSize: '11.5px', fontWeight: 600,
+                    letterSpacing: '0.02em', color: sortKey === key ? 'var(--accent)' : 'var(--text-muted)',
                     cursor: 'pointer', userSelect: 'none',
-                    borderRight: '1px solid var(--border)',
                   }}
                 >
                   {label} {sortKey === key ? (sortAsc ? '↑' : '↓') : ''}
@@ -220,7 +235,7 @@ export default function CertTable({ certs, onSelectCert, selectedId, isScanning 
               <tr>
                 <td colSpan={7} style={{
                   padding: '48px', textAlign: 'center',
-                  color: 'var(--text-muted)', fontFamily: 'var(--font-mono)', fontSize: '13px',
+                  color: 'var(--text-muted)', fontSize: '13px',
                 }}>
                   {filter ? 'No certificates match your filter' : 'No certificates found — run a scan first'}
                 </td>
@@ -233,8 +248,8 @@ export default function CertTable({ certs, onSelectCert, selectedId, isScanning 
             return (
               <Fragment key={repoGroup.repo}>
                 <tbody>
-                  <tr style={{ background: 'var(--bg-overlay)' }}>
-                    <td colSpan={7} style={{ padding: '10px 14px', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
+                  <tr style={{ background: 'var(--bg-elevated)' }}>
+                    <td colSpan={7} style={{ padding: '11px 18px', borderTop: '1px solid var(--border)', borderBottom: '1px solid var(--border)' }}>
                       <div
                         onClick={() => toggleRepo(repoGroup.repo)}
                         onKeyDown={(event) => {
@@ -251,11 +266,11 @@ export default function CertTable({ certs, onSelectCert, selectedId, isScanning 
                           <span aria-hidden="true" style={{ color: 'var(--accent)', fontSize: '12px', lineHeight: 1 }}>
                             {repoCollapsed ? '＋' : '−'}
                           </span>
-                          <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--accent)' }}>
-                            REPO • {repoGroup.repo.toUpperCase()}
+                          <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent)' }}>
+                            {repoGroup.repo}
                           </span>
                         </span>
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>
+                        <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                           {repoGroup.environments.reduce((sum, env) => sum + env.items.length, 0)} certs
                         </span>
                       </div>
@@ -267,8 +282,8 @@ export default function CertTable({ certs, onSelectCert, selectedId, isScanning 
                   return (
                     <Fragment key={`${repoGroup.repo}-${envGroup.environment}`}>
                       <tbody>
-                        <tr style={{ background: 'var(--bg-elevated)' }}>
-                          <td colSpan={7} style={{ padding: '8px 14px', borderBottom: '1px solid var(--border)' }}>
+                        <tr style={{ background: 'var(--bg-overlay)' }}>
+                          <td colSpan={7} style={{ padding: '9px 18px 9px 34px', borderBottom: '1px solid var(--border)' }}>
                             <div
                               onClick={() => toggleEnvironment(repoGroup.repo, envGroup.environment)}
                               onKeyDown={(event) => {
@@ -282,14 +297,14 @@ export default function CertTable({ certs, onSelectCert, selectedId, isScanning 
                               style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', cursor: 'pointer' }}
                             >
                               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                                <span aria-hidden="true" style={{ color: 'var(--text-secondary)', fontSize: '12px', lineHeight: 1 }}>
+                                <span aria-hidden="true" style={{ color: 'var(--text-secondary)', fontSize: '11px', lineHeight: 1 }}>
                                   {envCollapsed ? '＋' : '−'}
                                 </span>
-                                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', fontWeight: 700, letterSpacing: '0.08em', color: 'var(--text-secondary)' }}>
-                                  {envLabel(envGroup.environment).toUpperCase()}
+                                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                                  {envLabel(envGroup.environment)}
                                 </span>
                               </span>
-                              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '10px', color: 'var(--text-muted)' }}>
+                              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                                 {envGroup.items.length} certs
                               </span>
                             </div>
@@ -309,33 +324,32 @@ export default function CertTable({ certs, onSelectCert, selectedId, isScanning 
                                   background: isSelected ? 'var(--bg-overlay)' : undefined,
                                 }}
                               >
-                                <td style={{ padding: '10px 14px', borderRight: '1px solid var(--border)' }}>
+                                <td style={{ padding: '13px 18px' }}>
                                   <StatusBadge status={cert.status} daysLeft={cert.days_left} compact />
                                 </td>
-                                <td style={{ padding: '10px 14px', borderRight: '1px solid var(--border)', color: 'var(--text-primary)', fontSize: '13px' }}>
+                                <td style={{ padding: '13px 18px', color: 'var(--text-primary)', fontSize: '13px', fontWeight: 500 }}>
                                   {cert.label}
                                 </td>
-                                <td style={{ padding: '10px 14px', borderRight: '1px solid var(--border)' }}>
+                                <td style={{ padding: '13px 18px' }}>
                                   <span style={{
-                                    fontFamily: 'var(--font-mono)', fontSize: '10px', fontWeight: 600,
-                                    letterSpacing: '0.06em', padding: '2px 6px',
-                                    borderRadius: '2px', background: 'var(--bg-overlay)',
+                                    fontSize: '10.5px', fontWeight: 600,
+                                    letterSpacing: '0.02em', padding: '3px 8px',
+                                    borderRadius: 'var(--radius-full)', background: 'var(--bg-overlay)',
                                     color: cert.cert_type === 'server' ? 'var(--accent)' : 'var(--text-secondary)',
-                                    border: `1px solid ${cert.cert_type === 'server' ? 'rgba(56,189,248,0.2)' : 'var(--border)'}`,
                                   }}>
-                                    {cert.cert_type.toUpperCase()}
+                                    {cert.cert_type === 'server' ? 'Server' : 'Client'}
                                   </span>
                                 </td>
-                                <td className="mono" style={{ padding: '10px 14px', borderRight: '1px solid var(--border)', color: 'var(--text-mono)' }}>
+                                <td className="mono" style={{ padding: '13px 18px', color: 'var(--text-mono)' }}>
                                   {cert.subject_cn || '—'}
                                 </td>
-                                <td className="mono" style={{ padding: '10px 14px', borderRight: '1px solid var(--border)', color: 'var(--text-secondary)' }}>
+                                <td className="mono" style={{ padding: '13px 18px', color: 'var(--text-secondary)' }}>
                                   {cert.issuer_cn || '—'}
                                 </td>
-                                <td className="mono" style={{ padding: '10px 14px', borderRight: '1px solid var(--border)', color: 'var(--text-secondary)', fontSize: '11px' }}>
+                                <td style={{ padding: '13px 18px', color: 'var(--text-secondary)', fontSize: '12.5px' }}>
                                   {fmtDate(cert.valid_from)}
                                 </td>
-                                <td className="mono" style={{ padding: '10px 14px', fontSize: '11px',
+                                <td style={{ padding: '13px 18px', fontSize: '12.5px', fontWeight: 500,
                                   color: cert.status === 'expired' ? 'var(--expired)' :
                                          cert.status === 'critical' ? 'var(--critical)' :
                                          cert.status === 'warning' ? 'var(--warning)' : 'var(--text-secondary)',

@@ -9,10 +9,10 @@ interface Props {
 }
 
 const config: Record<CertStatus, { label: string; color: string; bg: string; border: string }> = {
-  valid:    { label: 'VALID',    color: 'var(--valid)',    bg: 'var(--valid-bg)',    border: 'var(--valid-border)'    },
-  warning:  { label: 'WARNING',  color: 'var(--warning)',  bg: 'var(--warning-bg)',  border: 'var(--warning-border)'  },
-  critical: { label: 'CRITICAL', color: 'var(--critical)', bg: 'var(--critical-bg)', border: 'var(--critical-border)' },
-  expired:  { label: 'EXPIRED',  color: 'var(--expired)',  bg: 'var(--expired-bg)',  border: 'var(--expired-border)'  },
+  valid:    { label: 'Valid',    color: 'var(--valid)',    bg: 'var(--valid-bg)',    border: 'var(--valid-border)'    },
+  warning:  { label: 'Warning',  color: 'var(--warning)',  bg: 'var(--warning-bg)',  border: 'var(--warning-border)'  },
+  critical: { label: 'Critical', color: 'var(--critical)', bg: 'var(--critical-bg)', border: 'var(--critical-border)' },
+  expired:  { label: 'Expired',  color: 'var(--expired)',  bg: 'var(--expired-bg)',  border: 'var(--expired-border)'  },
 }
 
 export default function StatusBadge({ status, daysLeft, compact = false }: Props) {
@@ -22,13 +22,13 @@ export default function StatusBadge({ status, daysLeft, compact = false }: Props
   return (
     <span style={{
       display: 'inline-flex', alignItems: 'center', gap: '6px',
-      padding: compact ? '2px 7px' : '3px 9px', borderRadius: '3px',
+      padding: compact ? '3px 9px' : '4px 11px', borderRadius: 'var(--radius-full)',
       border: `1px solid ${c.border}`, background: c.bg, color: c.color,
-      fontFamily: 'var(--font-mono)', fontSize: compact ? '10px' : '11px',
-      fontWeight: 600, letterSpacing: '0.06em', whiteSpace: 'nowrap',
+      fontSize: compact ? '11px' : '12px',
+      fontWeight: 600, whiteSpace: 'nowrap',
     }}>
       <span className={isPulsing ? 'pulse-critical' : ''} style={{
-        width: '5px', height: '5px', borderRadius: '50%',
+        width: '6px', height: '6px', borderRadius: '50%',
         background: c.color, flexShrink: 0,
       }} />
       {c.label}

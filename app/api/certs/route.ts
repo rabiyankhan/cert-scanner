@@ -3,6 +3,7 @@ import { listCurrentCerts } from '@/lib/db'
 import { certStatus, daysLeft } from '@/lib/scheduleCalc'
 import { formatFingerprint } from '@/lib/fingerprint'
 import { endpoints } from '@/lib/endpoints'
+import { logger } from '@/lib/logger'
 import type { CertRecordWithMeta } from '@/lib/types'
 
 const endpointMap = new Map(endpoints.map((e) => [e.id, e]))
@@ -31,7 +32,7 @@ export async function GET() {
 
     return NextResponse.json({ certs: enriched, total: enriched.length })
   } catch (err) {
-    console.error('[GET /api/certs]', err)
+    logger.error('[GET /api/certs]', err)
     return NextResponse.json(
       { error: 'Failed to fetch certificate records' },
       { status: 500 }

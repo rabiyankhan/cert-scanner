@@ -5,14 +5,18 @@
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
-    const { initDb }         = await import('./lib/db')
-    const { startScheduler } = await import('./lib/scheduler')
+    const { initDb }          = await import('./lib/db')
+    const { startScheduler }  = await import('./lib/scheduler')
+    const { startLogRotation } = await import('./lib/logRotation')
+    const { logger }          = await import('./lib/logger')
+
+    startLogRotation()
 
     try {
       await initDb()
-      console.log('[startup] Postgres schema ready')
+      logger.log('[startup] Postgres schema ready')
     } catch (err) {
-      console.error('[startup] DB init failed:', err)
+      logger.error('[startup] DB init failed:', err)
     }
 
     startScheduler()
